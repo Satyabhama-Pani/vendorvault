@@ -1,6 +1,6 @@
 
 from pydantic import BaseModel, ConfigDict
-
+from datetime import date
 
 class ContractorCreate(BaseModel):
 
@@ -23,5 +23,15 @@ class ContractorUpdate(BaseModel):
 class ContractorResponse(ContractorCreate):
 
     id: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+class DocumentResponse(BaseModel):
+    id: int
+    contractor_id: int
+    document_name: str
+    file_name: str
+    upload_date: date
+    expiry_date: date | None = None
 
     model_config = ConfigDict(from_attributes=True)

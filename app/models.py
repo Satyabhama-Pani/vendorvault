@@ -1,5 +1,5 @@
 
-from sqlalchemy import Column, Integer, String
+from sqlalchemy import Column, Integer, String, ForeignKey, Date
 from .database import Base
 
 
@@ -18,3 +18,21 @@ class Contractor(Base):
     phone = Column(String(15), nullable=True)
 
     service_type = Column(String(100), nullable=False)
+
+class Document(Base):
+    __tablename__ = "documents"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    contractor_id = Column(
+        Integer,
+        ForeignKey("contractors.id"),
+        nullable=False
+    )
+
+    document_name = Column(String(150), nullable=False)
+    file_name = Column(String(255), nullable=False)
+    file_path = Column(String(500), nullable=False)
+
+    upload_date = Column(Date, nullable=False)
+    expiry_date = Column(Date, nullable=True)

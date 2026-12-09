@@ -1,7 +1,10 @@
 
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
-
+from datetime import date, timedelta
+from pathlib import Path
+from uuid import uuid4
 from . import models, schemas
 from .database import engine, get_db
 
@@ -16,6 +19,8 @@ app = FastAPI(
     version="0.2.0"
 )
 
+UPLOAD_DIR = Path("uploads")
+UPLOAD_DIR.mkdir(exist_ok=True)
 
 @app.get("/")
 def home():
@@ -135,3 +140,199 @@ def delete_contractor(
     db.commit()
 
     return {"message": "Contractor deleted successfully"}
+
+@app.post(
+    "/contractors/{contractor_id}/documents",
+    response_model=schemas.DocumentResponse,
+    status_code=201
+)
+def upload_document(
+    contractor_id: int,
+    document_name: str = Form(...),
+    file: UploadFile = File(...),
+    expiry_date: date | None = Form(None),
+    db: Session = Depends(get_db)
+):
+    # 1. Check contractor exists
+    contractor = db.query(models.Contractor).filter(
+        models.Contractor.id == contractor_id
+    ).first()
+
+    if contractor is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Contractor not found"
+        )
+
+    # 2. Validate PDF extension
+    if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF files are allowed"
+        )
+
+    # 3. Validate PDF content type
+    if file.content_type != "application/pdf":
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid file type"
+        )
+
+    # 4. Read and validate PDF content
+    file_content = file.file.read(10 * 1024 * 1024 + 1)
+
+    if not file_content.startswith(b"%PDF-"):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid PDF file"
+        )
+
+    if len(file_content) > 10 * 1024 * 1024:
+        raise HTTPException(
+            status_code=413,
+            detail="File size cannot exceed 10 MB"
+        )
+
+    # 5. Generate unique filename
+    unique_filename = f"{uuid4().hex}.pdf"
+    file_path = UPLOAD_DIR / unique_filename
+
+    # 6. Save file
+    file_path.write_bytes(file_content)
+
+    # 7. Save document details in database
+    new_document = models.Document(
+        contractor_id=contractor_id,
+        document_name=document_name,
+        file_name=unique_filename,
+        file_path=str(file_path),
+        upload_date=date.today(),
+        expiry_date=expiry_date
+    )
+
+    try:
+        db.add(new_document)
+        db.commit()
+        db.refresh(new_document)
+    except Exception:
+        db.rollback()
+        file_path.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=500,
+            detail="Could not save document"
+        )
+
+    return new_document
+
+@app.get(
+    "/contractors/{contractor_id}/documents",
+    response_model=list[schemas.DocumentResponse]
+)
+def get_documents(
+    contractor_id: int,
+    db: Session = Depends(get_db)
+):
+    # Check contractor exists
+    contractor = db.query(models.Contractor).filter(
+        models.Contractor.id == contractor_id
+    ).first()
+
+    if contractor is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Contractor not found"
+        )
+
+    # Get all documents of contractor
+    documents = db.query(models.Document).filter(
+        models.Document.contractor_id == contractor_id
+    ).all()
+
+    return documents
+
+@app.get("/documents/{document_id}/download")
+def download_document(
+    document_id: int,
+    db: Session = Depends(get_db)
+):
+    document = db.query(models.Document).filter(
+        models.Document.id == document_id
+    ).first()
+
+    if document is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found"
+        )
+
+    file_path = Path(document.file_path)
+
+    if not file_path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="File not found on server"
+        )
+
+    return FileResponse(
+        path=file_path,
+        media_type="application/pdf",
+        filename=document.file_name
+    )
+
+@app.delete("/documents/{document_id}")
+def delete_document(
+    document_id: int,
+    db: Session = Depends(get_db)
+):
+    document = db.query(models.Document).filter(
+        models.Document.id == document_id
+    ).first()
+
+    if document is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found"
+        )
+
+    file_path = Path(document.file_path)
+
+    if file_path.is_file():
+        file_path.unlink()
+
+    db.delete(document)
+    db.commit()
+
+    return {
+        "message": "Document deleted successfully"
+    }
+
+@app.get("/documents/expiry-status")
+def get_expiry_status(db: Session = Depends(get_db)):
+
+    today = date.today()
+    next_30_days = today + timedelta(days=30)
+
+    documents = db.query(models.Document).filter(
+        models.Document.expiry_date.isnot(None)
+    ).all()
+
+    expired = []
+    expiring_soon = []
+    valid = []
+
+    for document in documents:
+
+        if document.expiry_date < today:
+            expired.append(document)
+
+        elif document.expiry_date <= next_30_days:
+            expiring_soon.append(document)
+
+        else:
+            valid.append(document)
+
+    return {
+        "expired": expired,
+        "expiring_soon": expiring_soon,
+        "valid": valid
+    }
