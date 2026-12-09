@@ -1,15 +1,17 @@
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, EmailStr
 from datetime import date
 
 class ContractorCreate(BaseModel):
 
-    name: str
-    company_name: str | None = None
-    email: str | None = None
-    phone: str | None = None
-    service_type: str
-
+    name: str = Field(min_length=2, max_length=100)
+    company_name: str | None = Field(default=None, max_length=150)
+    email: EmailStr | None = None
+    phone: str | None = Field(
+        default=None,
+        pattern=r"^[0-9]{10,15}$"
+    )
+    service_type: str = Field(min_length=2, max_length=100)
 
 class ContractorUpdate(BaseModel):
 

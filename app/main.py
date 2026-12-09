@@ -45,21 +45,49 @@ def create_contractor(
     contractor: schemas.ContractorCreate,
     db: Session = Depends(get_db)
 ):
+    try:
+        new_contractor = models.Contractor(**contractor.model_dump())
 
-    new_contractor = models.Contractor(**contractor.model_dump())
+        db.add(new_contractor)
+        db.commit()
+        db.refresh(new_contractor)
 
-    db.add(new_contractor)
-    db.commit()
-    db.refresh(new_contractor)
+        return new_contractor
 
-    return new_contractor
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Could not create contractor"
+        )
 
 
 # Get all contractors
 @app.get("/contractors", response_model=list[schemas.ContractorResponse])
-def get_contractors(db: Session = Depends(get_db)):
+def get_contractors(
+    name: str | None = None,
+    company_name: str | None = None,
+    service_type: str | None = None,
+    db: Session = Depends(get_db)
+):
+    query = db.query(models.Contractor)
 
-    contractors = db.query(models.Contractor).all()
+    if name:
+        query = query.filter(
+            models.Contractor.name.ilike(f"%{name}%")
+        )
+
+    if company_name:
+        query = query.filter(
+            models.Contractor.company_name.ilike(f"%{company_name}%")
+        )
+
+    if service_type:
+        query = query.filter(
+            models.Contractor.service_type.ilike(f"%{service_type}%")
+        )
+
+    contractors = query.all()
 
     return contractors
 
@@ -306,13 +334,47 @@ def delete_document(
         "message": "Document deleted successfully"
     }
 
+@app.patch("/documents/{document_id}/expiry")
+def update_document_expiry(
+    document_id: int,
+    expiry_date: date,
+    db: Session = Depends(get_db)
+):
+    document = db.query(models.Document).filter(
+        models.Document.id == document_id
+    ).first()
+
+    if document is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found"
+        )
+
+    document.expiry_date = expiry_date
+
+    db.commit()
+    db.refresh(document)
+
+    return {
+        "message": "Expiry date updated successfully",
+        "document_id": document.id,
+        "expiry_date": document.expiry_date
+    }
+
 @app.get("/documents/expiry-status")
 def get_expiry_status(db: Session = Depends(get_db)):
 
     today = date.today()
     next_30_days = today + timedelta(days=30)
 
-    documents = db.query(models.Document).filter(
+    results = db.query(
+        models.Document,
+        models.Contractor.name,
+        models.Contractor.company_name
+    ).join(
+        models.Contractor,
+        models.Document.contractor_id == models.Contractor.id
+    ).filter(
         models.Document.expiry_date.isnot(None)
     ).all()
 
@@ -320,16 +382,27 @@ def get_expiry_status(db: Session = Depends(get_db)):
     expiring_soon = []
     valid = []
 
-    for document in documents:
+    for document, contractor_name, company_name in results:
+
+        document_data = {
+            "id": document.id,
+            "contractor_id": document.contractor_id,
+            "contractor_name": contractor_name,
+            "company_name": company_name,
+            "document_name": document.document_name,
+            "file_name": document.file_name,
+            "upload_date": document.upload_date,
+            "expiry_date": document.expiry_date
+        }
 
         if document.expiry_date < today:
-            expired.append(document)
+            expired.append(document_data)
 
         elif document.expiry_date <= next_30_days:
-            expiring_soon.append(document)
+            expiring_soon.append(document_data)
 
         else:
-            valid.append(document)
+            valid.append(document_data)
 
     return {
         "expired": expired,

@@ -1,7 +1,7 @@
 
 from sqlalchemy import Column, Integer, String, ForeignKey, Date
 from .database import Base
-
+from sqlalchemy.orm import relationship
 
 class Contractor(Base):
 
@@ -18,6 +18,8 @@ class Contractor(Base):
     phone = Column(String(15), nullable=True)
 
     service_type = Column(String(100), nullable=False)
+
+    documents = relationship("Document", back_populates="contractor")
 
 class Document(Base):
     __tablename__ = "documents"
@@ -36,3 +38,5 @@ class Document(Base):
 
     upload_date = Column(Date, nullable=False)
     expiry_date = Column(Date, nullable=True)
+
+    contractor = relationship("Contractor", back_populates="documents")
