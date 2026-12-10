@@ -1,0 +1,307 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description"
+        content="VendorVault - Manage contractor documents, PDF uploads and expiry dates.">
+
+    <meta name="theme-color" content="#111827">
+
+    <title>Documents | VendorVault</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <div class="app-container">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+
+            <div class="logo">
+                <span class="logo-mark">V</span>
+                <span>VendorVault</span>
+            </div>
+
+            <nav class="sidebar-nav">
+
+                <a href="index.html" class="nav-link">
+                    <!-- Dashboard icon -->
+                    <svg viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="1.8">
+                        <rect x="3" y="3" width="8" height="8" rx="1"/>
+                        <rect x="13" y="3" width="8" height="5" rx="1"/>
+                        <rect x="13" y="10" width="8" height="11" rx="1"/>
+                        <rect x="3" y="13" width="8" height="8" rx="1"/>
+                    </svg>
+                    <span>Dashboard</span>
+                </a>
+
+                <a href="contractors.html" class="nav-link">
+                    <!-- Contractors icon -->
+                    <svg viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="1.8">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                        <circle cx="9" cy="7" r="4"/>
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    </svg>
+                    <span>Contractors</span>
+                </a>
+
+                <a href="documents.html" class="nav-link active">
+                    <!-- Documents icon -->
+                    <svg viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="1.8">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <path d="M14 2v6h6"/>
+                        <path d="M8 13h8M8 17h8"/>
+                    </svg>
+                    <span>Documents</span>
+                </a>
+
+                <a href="#" class="nav-link">
+                    <!-- Expiry icon -->
+                    <svg viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="1.8">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="M12 7v5l3 2"/>
+                    </svg>
+                    <span>Expiry Management</span>
+                </a>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                <span class="status-dot"></span>
+                <span>System Operational</span>
+            </div>
+
+        </aside>
+
+
+        <!-- Main Content -->
+        <main class="main-content">
+
+            <header class="topbar">
+
+                <div class="page-heading">
+                    <h1>Documents</h1>
+                    <p>Manage contractor documents and expiry dates.</p>
+                </div>
+
+                <div class="user-profile">
+                    <div class="user-avatar">A</div>
+
+                    <div class="user-info">
+                        <strong>Admin</strong>
+                        <span>Administrator</span>
+                    </div>
+                </div>
+
+            </header>
+
+
+            <section class="content-section">
+
+                <div class="section-header">
+                    <div>
+                        <h2>All Documents</h2>
+                        <p>Upload, view and manage contractor documents.</p>
+                    </div>
+
+                    <button class="primary-btn" id="upload-document-btn">
+                        + Upload Document
+                    </button>
+                </div>
+
+
+                <!-- Document Summary -->
+                <div class="stats-grid">
+
+                    <div class="stat-card">
+                        <div class="stat-info">
+                            <span>Total Documents</span>
+                            <h2 id="total-documents">0</h2>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-info">
+                            <span>Valid Documents</span>
+                            <h2 id="valid-documents">0</h2>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-info">
+                            <span>Expiring Soon</span>
+                            <h2 id="expiring-documents">0</h2>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-info">
+                            <span>Expired Documents</span>
+                            <h2 id="expired-documents">0</h2>
+                        </div>
+                    </div>
+
+                </div>
+
+
+                <!-- Documents Table -->
+                <div class="table-toolbar">
+
+                    <div class="search-wrapper">
+                        <svg class="search-icon" viewBox="0 0 24 24"
+                            fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <circle cx="11" cy="11" r="8"/>
+                            <path d="m21 21-4.35-4.35"/>
+                        </svg>
+
+                        <input
+                            type="search"
+                            id="document-search"
+                            placeholder="Search documents..."
+                        >
+                    </div>
+
+                    <span id="document-count">0 documents</span>
+
+                </div>
+
+
+                <div class="table-container">
+
+                    <table class="data-table">
+
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Document Name</th>
+                                <th>Contractor</th>
+                                <th>Upload Date</th>
+                                <th>Expiry Date</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="documents-table-body">
+                            <tr>
+                                <td colspan="7" class="table-message">
+                                    Loading documents...
+                                </td>
+                            </tr>
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </section>
+
+        </main>
+
+    </div>
+
+    <!-- Upload Document Modal -->
+<div class="modal-overlay" id="document-modal" aria-hidden="true">
+
+    <div class="modal-container">
+
+        <div class="modal-header">
+            <div>
+                <h2>Upload Document</h2>
+                <p>Upload a contractor's PDF document.</p>
+            </div>
+
+            <button
+                type="button"
+                class="modal-close"
+                id="close-document-modal"
+                aria-label="Close modal">
+                &times;
+            </button>
+        </div>
+
+        <form id="document-form">
+
+            <div class="form-group">
+                <label for="document-contractor">Select Contractor *</label>
+
+                <select id="document-contractor" required>
+                    <option value="">Loading contractors...</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="document-name">Document Name *</label>
+
+                <input
+                    type="text"
+                    id="document-name"
+                    placeholder="e.g. PAN Card, GST Certificate"
+                    minlength="2"
+                    maxlength="150"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="document-file">Select PDF File *</label>
+
+                <input
+                    type="file"
+                    id="document-file"
+                    accept=".pdf,application/pdf"
+                    required
+                >
+
+                <small>PDF only. Maximum file size: 10 MB.</small>
+            </div>
+
+            <div class="form-group">
+                <label for="document-expiry">Expiry Date (Optional)</label>
+
+                <input
+                    type="date"
+                    id="document-expiry"
+                >
+            </div>
+
+            <div class="form-actions">
+
+                <button
+                    type="button"
+                    class="secondary-btn"
+                    id="cancel-document-upload">
+                    Cancel
+                </button>
+
+                <button
+                    type="submit"
+                    class="primary-btn"
+                    id="save-document-btn">
+                    Upload Document
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+    <script src="js/documents.js"></script>
+
+</body>
+</html>

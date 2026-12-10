@@ -1,13 +1,13 @@
 
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from datetime import date, timedelta
 from pathlib import Path
 from uuid import uuid4
 from . import models, schemas
 from .database import engine, get_db
-
 
 # Create database tables
 models.Base.metadata.create_all(bind=engine)
@@ -17,6 +17,17 @@ app = FastAPI(
     title="VendorVault",
     description="Contractor document management system",
     version="0.2.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5500",
+        "http://localhost:5500"
+    ],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 UPLOAD_DIR = Path("uploads")
@@ -360,6 +371,131 @@ def update_document_expiry(
         "document_id": document.id,
         "expiry_date": document.expiry_date
     }
+
+
+# Dashboard Statistics
+@app.get("/dashboard/stats")
+def get_dashboard_stats(db: Session = Depends(get_db)):
+
+    today = date.today()
+    next_30_days = today + timedelta(days=30)
+
+    # Total contractors
+    total_contractors = db.query(
+        models.Contractor
+    ).count()
+
+    # Total documents
+    total_documents = db.query(
+        models.Document
+    ).count()
+
+    # Documents with expiry dates
+    documents = db.query(
+        models.Document
+    ).filter(
+        models.Document.expiry_date.isnot(None)
+    ).all()
+
+    expiring_soon = 0
+    valid_documents = 0
+    expired_documents = 0
+
+    for document in documents:
+
+        if document.expiry_date < today:
+            expired_documents += 1
+
+        elif document.expiry_date <= next_30_days:
+            expiring_soon += 1
+
+        else:
+            valid_documents += 1
+
+    return {
+        "total_contractors": total_contractors,
+        "total_documents": total_documents,
+        "expiring_soon": expiring_soon,
+        "valid_documents": valid_documents,
+        "expired_documents": expired_documents
+    }
+
+
+# Recent Contractors
+@app.get(
+    "/dashboard/recent-contractors",
+    response_model=list[schemas.ContractorResponse]
+)
+def get_recent_contractors(db: Session = Depends(get_db)):
+
+    contractors = db.query(
+        models.Contractor
+    ).order_by(
+        models.Contractor.id.desc()
+    ).limit(5).all()
+
+    return contractors
+
+
+
+# Recent Documents
+@app.get("/dashboard/recent-documents")
+def get_recent_documents(db: Session = Depends(get_db)):
+
+    results = db.query(
+        models.Document,
+        models.Contractor.name
+    ).join(
+        models.Contractor,
+        models.Document.contractor_id == models.Contractor.id
+    ).order_by(
+        models.Document.upload_date.desc(),
+        models.Document.id.desc()
+    ).limit(5).all()
+
+    recent_documents = []
+
+    for document, contractor_name in results:
+        recent_documents.append({
+            "id": document.id,
+            "document_name": document.document_name,
+            "contractor_name": contractor_name,
+            "upload_date": document.upload_date,
+            "expiry_date": document.expiry_date
+        })
+
+    return recent_documents
+
+@app.get("/documents")
+def get_all_documents(db: Session = Depends(get_db)):
+
+    results = db.query(
+        models.Document,
+        models.Contractor.name,
+        models.Contractor.company_name
+    ).join(
+        models.Contractor,
+        models.Document.contractor_id == models.Contractor.id
+    ).order_by(
+        models.Document.id.desc()
+    ).all()
+
+    documents = []
+
+    for document, contractor_name, company_name in results:
+
+        documents.append({
+            "id": document.id,
+            "contractor_id": document.contractor_id,
+            "contractor_name": contractor_name,
+            "company_name": company_name,
+            "document_name": document.document_name,
+            "file_name": document.file_name,
+            "upload_date": document.upload_date,
+            "expiry_date": document.expiry_date
+        })
+
+    return documents
 
 @app.get("/documents/expiry-status")
 def get_expiry_status(db: Session = Depends(get_db)):
