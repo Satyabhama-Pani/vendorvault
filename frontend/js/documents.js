@@ -165,9 +165,9 @@ tableBody.addEventListener("click", async function (event) {
     if (deleteBtn) {
         const documentId = deleteBtn.dataset.id;
 
-        const confirmed = confirm(
-            "Are you sure you want to delete this document?"
-        );
+        const confirmed = await showConfirm(
+    "Are you sure you want to delete this document?"
+);
 
         if (!confirmed) return;
 
@@ -181,12 +181,12 @@ tableBody.addEventListener("click", async function (event) {
                 throw new Error("Could not delete document.");
             }
 
-            alert("Document deleted successfully!");
+            showToast("Document deleted successfully!");
 
             await loadDocuments();
 
         } catch (error) {
-            alert(error.message);
+            showToast(error.message, "error");
         }
     }
 });
@@ -346,13 +346,13 @@ documentForm.addEventListener("submit", async function (event) {
 
     // Basic validation
     if (!contractorId || !documentName || !file) {
-        alert("Please fill all required fields.");
+        showToast("Please fill all required fields.", "error");
         return;
     }
 
     // File size validation
     if (file.size > 10 * 1024 * 1024) {
-        alert("File size cannot exceed 10 MB.");
+        showToast("File size cannot exceed 10 MB.", "error");
         return;
     }
 
@@ -361,7 +361,7 @@ documentForm.addEventListener("submit", async function (event) {
         file.type !== "application/pdf" ||
         !file.name.toLowerCase().endsWith(".pdf")
     ) {
-        alert("Only PDF files are allowed.");
+        showToast("Only PDF files are allowed.", "error");
         return;
     }
 
@@ -396,11 +396,11 @@ documentForm.addEventListener("submit", async function (event) {
                 ? result.detail.map(error => error.msg).join("\n")
                 : result.detail || "Document upload failed.";
 
-            alert(errorMessage);
+            showToast(errorMessage, "error");
             return;
         }
 
-        alert("Document uploaded successfully!");
+        showToast("Document uploaded successfully!");
 
         documentForm.reset();
 
@@ -412,8 +412,7 @@ documentForm.addEventListener("submit", async function (event) {
 
         console.error("Document upload error:", error);
 
-        alert("Unable to connect to the server.");
-
+        showToast("Unable to connect to the server.", "error");
     } finally {
 
         submitBtn.disabled = false;

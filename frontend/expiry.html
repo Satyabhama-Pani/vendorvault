@@ -1,0 +1,226 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description"
+        content="Track expired, expiring soon and valid contractor documents with VendorVault.">
+
+    <meta name="theme-color" content="#111827">
+
+    <title>Expiry Management | VendorVault</title>
+
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+</head>
+
+<body>
+
+    <div class="app-container">
+
+        
+<!-- Sidebar -->
+<aside class="sidebar">
+
+    <div class="logo">
+        <span class="logo-mark">V</span>
+        <span>VendorVault</span>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Main navigation">
+
+        <a href="index.html" class="nav-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="9" rx="1"/>
+                <rect x="14" y="3" width="7" height="5" rx="1"/>
+                <rect x="14" y="12" width="7" height="9" rx="1"/>
+                <rect x="3" y="16" width="7" height="5" rx="1"/>
+            </svg>
+            <span>Dashboard</span>
+        </a>
+
+        <a href="contractors.html" class="nav-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            <span>Contractors</span>
+        </a>
+
+        <a href="documents.html" class="nav-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <path d="M14 2v6h6"/>
+                <path d="M8 13h8M8 17h8"/>
+            </svg>
+            <span>Documents</span>
+        </a>
+
+        <a href="expiry.html" class="nav-link active" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M12 6v6l4 2"/>
+            </svg>
+            <span>Expiry Management</span>
+        </a>
+
+    </nav>
+
+    <div class="sidebar-footer">
+        <span class="sidebar-footer-dot"></span>
+        System Operational
+    </div>
+
+</aside>
+
+
+        <main class="main-content">
+
+            <header class="topbar">
+
+                <div class="page-heading">
+                    <h1>Expiry Management</h1>
+                    <p>Monitor contractor document expiry dates.</p>
+                </div>
+
+            </header>
+
+           
+<section class="stats-grid">
+
+    <div class="stat-card">
+        <div class="stat-info">
+            <span>Total Documents</span>
+            <h2 id="expiry-total">0</h2>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-info">
+            <span>Valid Documents</span>
+            <h2 id="expiry-valid">0</h2>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-info">
+            <span>Expiring Soon</span>
+            <h2 id="expiry-soon">0</h2>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-info">
+            <span>Expired Documents</span>
+            <h2 id="expiry-expired">0</h2>
+        </div>
+    </div>
+
+</section>
+
+
+            <section class="content-section">
+
+                <div class="section-header">
+                    <div>
+                        <h2>Document Expiry Records</h2>
+                        <p>Review and manage document validity.</p>
+                    </div>
+                </div>
+
+                <div class="table-container">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>Document</th>
+                                <th>Contractor</th>
+                                <th>Upload Date</th>
+                                <th>Expiry Date</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="expiry-table-body">
+                            <tr>
+                                <td colspan="6" class="table-message">
+                                    Loading expiry records...
+                                </td>
+                            </tr>
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </section>
+
+        </main>
+
+    </div>
+
+<!-- Update Expiry Modal -->
+<div class="modal-overlay" id="expiry-modal" aria-hidden="true">
+
+    <div class="modal-container">
+
+        <div class="modal-header">
+            <div>
+                <h2>Update Expiry Date</h2>
+                <p>Change the expiry date for this document.</p>
+            </div>
+
+            <button type="button" id="close-expiry-modal"
+                class="modal-close-btn" aria-label="Close">
+                &times;
+            </button>
+        </div>
+
+        <form id="expiry-form">
+
+            <div class="form-group">
+                <label for="new-expiry-date">
+                    New Expiry Date
+                </label>
+
+                <input
+                    type="date"
+                    id="new-expiry-date"
+                    required
+                >
+            </div>
+
+            <div class="modal-actions">
+
+                <button type="button"
+                    class="btn-secondary"
+                    id="cancel-expiry-update">
+                    Cancel
+                </button>
+
+                <button type="submit"
+                    class="btn-primary"
+                    id="save-expiry-btn">
+                    Update Date
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+    <script src="js/toast.js"></script>
+    <script src="js/expiry.js"></script>
+
+</body>
+</html>

@@ -129,7 +129,7 @@ tableBody.addEventListener("click", async function (event) {
         );
 
         if (!contractor) {
-            alert("Contractor not found.");
+            showToast("Contractor not found.", "error");
             return;
         }
 
@@ -162,7 +162,7 @@ tableBody.addEventListener("click", async function (event) {
 
         const contractorId = Number(deleteButton.dataset.id);
 
-        const confirmed = confirm(
+        const confirmed = await showConfirm(
             "Are you sure you want to delete this contractor?"
         );
 
@@ -180,18 +180,18 @@ tableBody.addEventListener("click", async function (event) {
             const result = await response.json();
 
             if (!response.ok) {
-                alert(result.detail || "Unable to delete contractor.");
+                showToast(result.detail || "Unable to delete contractor.", "error");
                 return;
             }
 
-            alert("Contractor deleted successfully!");
+            showToast("Contractor deleted successfully!");
 
             await loadContractors();
 
         } catch (error) {
 
             console.error("Delete error:", error);
-            alert("Unable to connect to the server.");
+            showToast("Unable to connect to the server.", "error");
 
         }
     }
@@ -319,14 +319,15 @@ contractorForm.addEventListener("submit", async function (event) {
                 ? result.detail.map(error => error.msg).join("\n")
                 : result.detail || "Something went wrong.";
 
-            alert(errorMessage);
+            showToast(errorMessage, "error");
             return;
         }
 
-        alert(editId
-            ? "Contractor updated successfully!"
-            : "Contractor added successfully!"
-        );
+        showToast(
+    editId
+        ? "Contractor updated successfully!"
+        : "Contractor added successfully!"
+);
 
         contractorForm.reset();
         delete contractorForm.dataset.editId;
@@ -336,7 +337,7 @@ contractorForm.addEventListener("submit", async function (event) {
 
     } catch (error) {
         console.error("Contractor operation failed:", error);
-        alert("Unable to connect to the server.");
+        showToast("Unable to connect to the server.", "error");
 
     } finally {
         submitBtn.disabled = false;
