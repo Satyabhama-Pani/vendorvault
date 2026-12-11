@@ -1,28 +1,27 @@
-# VendorVault – Vendor & Document Management System
+# VendorVault – Contractor & Document Management System
 
-VendorVault is a web-based application designed to manage vendor information and their associated documents. It provides a centralized way to organize vendor records, upload and download documents, and track document expiry dates.
+VendorVault is a web-based application designed to manage contractor information and their associated documents. It provides a centralized platform to organize contractor records, upload and download documents, and manage document expiry dates.
 
 **Project Status:** In Progress
 
 ## Technologies Used
 
-- **Language:** Python
-- **Backend:** FastAPI
+- **Programming Language:** Python
+- **Backend Framework:** FastAPI
 - **ORM:** SQLAlchemy
 - **Database:** SQLite
 - **Frontend:** HTML, CSS, JavaScript
-- **API Documentation:** Swagger UI
 
 ## Features
 
-- Vendor information management.
-- Add and manage vendor records.
-- Upload PDF documents.
+- Contractor information management.
+- Add and manage contractor records.
+- PDF document upload functionality.
 - Download uploaded documents.
-- Manage document expiry dates.
-- Update document expiry information.
+- Document expiry-date management.
+- Update document expiry dates.
 - REST API development using FastAPI.
-- Database operations using SQLAlchemy.
+- Database integration using SQLAlchemy.
 - Frontend-backend communication using JavaScript Fetch API.
 
 ## Project Structure
@@ -54,8 +53,8 @@ VendorVault/
 │   └── favicon.svg
 │
 ├── uploads/
-├── requirements.txt
 ├── .gitignore
+├── requirement.txt
 └── vendorvault.db
 ```
 
@@ -64,7 +63,7 @@ VendorVault/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/Satyabhama-Pani/vendorvault.git
+git clone YOUR_REPOSITORY_URL
 cd VendorVault
 ```
 
@@ -85,36 +84,40 @@ python -m venv .venv
 ### 4. Install dependencies
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirement.txt
 ```
 
-### 5. Start the FastAPI server
+### 5. Run the application
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-### 6. Access the application
+### 6. Access API Documentation
 
-- **API Documentation:** http://127.0.0.1:8000/docs
-- **API Base URL:** http://127.0.0.1:8000
+Open the following URL in your browser:
+
+```text
+http://127.0.0.1:8000/docs
+```
 
 ## Learning Outcomes
 
-- Building REST APIs using FastAPI.
-- Integrating Python applications with SQLite using SQLAlchemy.
-- Implementing CRUD operations.
-- Handling PDF document uploads and downloads.
-- Managing document expiry dates.
+- Understanding backend development with FastAPI.
+- Building REST APIs.
+- Working with databases using SQLAlchemy.
+- Performing database operations with SQLite.
+- Handling PDF file uploads and downloads.
 - Connecting frontend JavaScript with backend APIs.
+- Managing document expiry dates.
 
 ## Future Improvements
 
-- Improve application validation and error handling.
+- Improve input validation and error handling.
 - Enhance application security.
-- Add further vendor and document management capabilities.
-- Improve testing and application reliability.
+- Add more contractor and document management capabilities.
+- Improve application testing and reliability.
 
 ---
 
-**Note:** VendorVault is currently under development. More features and improvements are planned.
+**Note:** VendorVault is currently under development. Additional features and improvements are planned.
