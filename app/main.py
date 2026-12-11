@@ -8,6 +8,8 @@ from pathlib import Path
 from uuid import uuid4
 from . import models, schemas
 from .database import engine, get_db
+from pypdf import PdfReader
+from io import BytesIO
 
 # Create database tables
 models.Base.metadata.create_all(bind=engine)
@@ -187,11 +189,22 @@ def delete_contractor(
 )
 def upload_document(
     contractor_id: int,
-    document_name: str = Form(...),
+    document_name: str = Form(
+    ...,
+    min_length=2,
+    max_length=150
+),
     file: UploadFile = File(...),
     expiry_date: date | None = Form(None),
     db: Session = Depends(get_db)
 ):
+    document_name = document_name.strip()
+
+    if len(document_name) < 2:
+        raise HTTPException(
+        status_code=422,
+        detail="Document name must contain at least 2 characters"
+    )
     # 1. Check contractor exists
     contractor = db.query(models.Contractor).filter(
         models.Contractor.id == contractor_id
@@ -231,7 +244,24 @@ def upload_document(
             status_code=413,
             detail="File size cannot exceed 10 MB"
         )
+    # Validate PDF structure
+    try:
+        pdf_reader = PdfReader(BytesIO(file_content), strict=True)
 
+        if len(pdf_reader.pages) == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="PDF must contain at least one page"
+            )
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="Corrupted or invalid PDF file"
+        )
     # 5. Generate unique filename
     unique_filename = f"{uuid4().hex}.pdf"
     file_path = UPLOAD_DIR / unique_filename
@@ -304,7 +334,17 @@ def download_document(
             detail="Document not found"
         )
 
-    file_path = Path(document.file_path)
+    upload_dir = UPLOAD_DIR.resolve()
+    file_path = Path(document.file_path).resolve()
+
+    # Ensure the requested file is inside uploads directory
+    try:
+        file_path.relative_to(upload_dir)
+    except ValueError:
+        raise HTTPException(
+            status_code=403,
+            detail="Access to this file is not allowed"
+        )
 
     if not file_path.is_file():
         raise HTTPException(
@@ -315,9 +355,8 @@ def download_document(
     return FileResponse(
         path=file_path,
         media_type="application/pdf",
-        filename=document.file_name
+        filename=file_path.name
     )
-
 @app.delete("/documents/{document_id}")
 def delete_document(
     document_id: int,

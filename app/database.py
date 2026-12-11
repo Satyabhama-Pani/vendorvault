@@ -6,6 +6,7 @@ from pathlib import Path
 # Database file location
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATABASE_URL = f"sqlite:///{(BASE_DIR / 'vendorvault.db').as_posix()}"
+print("DATABASE PATH:", BASE_DIR / "vendorvault.db")
 # Create database engine
 engine = create_engine(
     DATABASE_URL,
