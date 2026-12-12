@@ -40,3 +40,28 @@ class Document(Base):
     expiry_date = Column(Date, nullable=True)
 
     contractor = relationship("Contractor", back_populates="documents")
+
+
+class User(Base):
+
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    email = Column(String(150), unique=True, nullable=False, index=True)
+
+    hashed_password = Column(String(255), nullable=False)
+
+    role = Column(String(20), nullable=False, default="contractor")
+
+    status = Column(String(20), nullable=False, default="pending")
+
+    contractor_id = Column(
+        Integer,
+        ForeignKey("contractors.id"),
+        nullable=True,
+        unique=True
+    )
+
+    contractor = relationship("Contractor")
+
