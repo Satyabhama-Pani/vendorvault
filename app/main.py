@@ -21,7 +21,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from sqlalchemy import func, case
+from sqlalchemy import func, case, or_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -794,6 +794,7 @@ def get_contractor(
     return contractor
 
 
+
 @app.patch(
     "/contractors/{contractor_id}",
     response_model=schemas.ContractorResponse,
@@ -822,18 +823,56 @@ def update_contractor(
             detail="No update data provided",
         )
 
+    # Normalize and validate email before updating.
+    if "email" in update_data:
+        email = update_data["email"]
+
+        if email is not None:
+            email = str(email).strip().lower()
+
+            # Check other contractor profiles.
+            existing_contractor = db.query(models.Contractor).filter(
+                func.lower(func.trim(models.Contractor.email)) == email,
+                models.Contractor.id != contractor_id,
+            ).first()
+
+            if existing_contractor:
+                raise HTTPException(
+                    status_code=409,
+                    detail="A contractor with this email already exists",
+                )
+
+            # Check user accounts, allowing this contractor's own linked account.
+            existing_user = db.query(models.User).filter(
+    func.lower(func.trim(models.User.email)) == email,
+    or_(
+        models.User.contractor_id.is_(None),
+        models.User.contractor_id != contractor_id,
+    ),
+).first()
+
+            if existing_user:
+                raise HTTPException(
+                    status_code=409,
+                    detail="This email is already registered to another user account",
+                )
+
+            update_data["email"] = email
+
     for key, value in update_data.items():
         setattr(contractor, key, value)
 
     try:
         db.commit()
         db.refresh(contractor)
+
     except IntegrityError:
         db.rollback()
         raise HTTPException(
             status_code=409,
             detail="Contractor update conflicts with existing data",
         )
+
     except Exception:
         db.rollback()
         logger.exception("Contractor update failed")

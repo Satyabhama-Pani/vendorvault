@@ -6,6 +6,9 @@ from sqlalchemy import (
     ForeignKey,
     Date,
     CheckConstraint,
+    Index,
+    and_,
+    func
 )
 from sqlalchemy.orm import relationship
 
@@ -42,6 +45,15 @@ class Contractor(Base):
         uselist=False
     )
 
+Index(
+    "uq_contractors_email_ci",
+    func.lower(func.trim(Contractor.email)),
+    unique=True,
+    sqlite_where=and_(
+        Contractor.email.is_not(None),
+        func.trim(Contractor.email) != "",
+    ),
+)
 
 class Document(Base):
 
@@ -51,10 +63,7 @@ class Document(Base):
 
     contractor_id = Column(
         Integer,
-        ForeignKey(
-            "contractors.id",
-            ondelete="RESTRICT"
-        ),
+       ForeignKey("contractors.id"),
         nullable=False
     )
 
@@ -114,10 +123,7 @@ class User(Base):
 
     contractor_id = Column(
         Integer,
-        ForeignKey(
-            "contractors.id",
-            ondelete="RESTRICT"
-        ),
+        ForeignKey("contractors.id"),
         nullable=True,
         unique=True
     )
