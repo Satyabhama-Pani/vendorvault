@@ -18,8 +18,9 @@
 </head>
 
 <body>
+    <script src="js/admin-session.js"></script>
 
-    <div class="app-container">
+<div class="app-container">
 
         <!-- Sidebar -->
         <aside class="sidebar">
@@ -67,12 +68,22 @@
                     </svg>
                     <span>Expiry Management</span>
                 </a>
-
-            </nav>
-
-            <div class="sidebar-footer">
-                <span class="sidebar-footer-dot"></span>
-                System Operational
+            </nav>          
+            <div class="sidebar-bottom">
+                <button
+                    type="button"
+                    class="sidebar-logout"
+                    id="logout-btn"
+                    aria-label="Log out of VendorVault"
+                    title="Logout"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <path d="M16 17l5-5-5-5"/>
+                        <path d="M21 12H9"/>
+                    </svg>
+                    <span>Logout</span>
+                </button>
             </div>
 
         </aside>
@@ -81,22 +92,25 @@
         <main class="main-content">
 
             <!-- Topbar -->
-            <header class="topbar">
+<header class="topbar">
 
-                <div class="page-heading">
-                    <h1>Dashboard</h1>
-                    <p>Overview</p>
-                </div>
+    <div class="page-heading">
+        <h1>Dashboard</h1>
+        <p>Overview</p>
+    </div>
 
-                <div class="user-profile">
-                    <div class="user-avatar">A</div>
-                    <div class="user-info">
-                        <strong>Admin</strong>
-                        <span>Administrator</span>
-                    </div>
-                </div>
+    <div class="user-profile">
 
-            </header>
+        <div class="user-avatar">A</div>
+
+        <div class="user-info">
+            <strong>Administrator</strong>
+            <span>System Admin</span>
+        </div>
+
+    </div>
+
+</header>
 
             <!-- Dashboard -->
             <section class="dashboard-content">
@@ -213,7 +227,7 @@
                                 <p>Recently registered contractors</p>
                             </div>
 
-                            <a href="#">View all</a>
+                            <a href="contractors.html">View all</a>
                         </div>
 
                         <div class="empty-state" id="recent-contractors">
@@ -243,7 +257,7 @@
                                 <p>Latest uploaded documents</p>
                             </div>
 
-                            <a href="#">View all</a>
+                            <a href="documents.html">View all</a>
                         </div>
 
                         <div class="empty-state" id="recent-documents">
@@ -272,9 +286,11 @@
     </div>
 
     <script src="js/toast.js"></script>
+    <script src="js/auth.js"></script>
     <script src="js/app.js"></script>
+
     <script>
-            document.getElementById("add-contractor-btn")?.addEventListener("click", function () {
+        document.getElementById("add-contractor-btn")?.addEventListener("click", function () {
             window.location.href = "contractors.html?add=1";
         });
     </script>

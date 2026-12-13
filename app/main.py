@@ -1,129 +1,256 @@
 
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form
+import logging
+import time
+from collections import defaultdict
+from datetime import date, timedelta
+from io import BytesIO
+from pathlib import Path
+from uuid import uuid4
+from fastapi.responses import FileResponse, JSONResponse
+
+from fastapi import (
+    FastAPI,
+    Depends,
+    HTTPException,
+    UploadFile,
+    File,
+    Form,
+    Request,
+)
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
+
+from sqlalchemy import func, case
 from sqlalchemy.orm import Session
-from datetime import date, timedelta
-from pathlib import Path
-from uuid import uuid4
+from sqlalchemy.exc import IntegrityError
+
+from pypdf import PdfReader
+
 from . import models, schemas
 from .database import engine, get_db
-from pypdf import PdfReader
-from io import BytesIO
-from sqlalchemy.exc import IntegrityError
 from .security import (
     hash_password,
     verify_password,
     create_access_token,
-    verify_access_token
+    verify_access_token,
 )
 
-security_scheme = HTTPBearer()
 
+# --------------------------------------------------
+# CONFIGURATION
+# --------------------------------------------------
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+security_scheme = HTTPBearer(auto_error=False)
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+UPLOAD_DIR = BASE_DIR / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+MAX_FILE_SIZE = 10 * 1024 * 1024
+MAX_LOGIN_ATTEMPTS = 5
+LOGIN_BLOCK_SECONDS = 15 * 60
+
+# Basic in-memory login protection.
+# Production deployment should use Redis or a reverse-proxy rate limiter.
+login_attempts = defaultdict(list)
+login_blocked_until = {}
+
+
+# --------------------------------------------------
+# FILE PATH SECURITY
+# --------------------------------------------------
+
+def resolve_upload_path(stored_path: str) -> Path:
+    """
+    Resolve both older relative paths and newer absolute paths.
+    Only files inside the uploads directory are allowed.
+    """
+
+    if not stored_path:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid file path",
+        )
+
+    path = Path(stored_path)
+
+    if not path.is_absolute():
+        path = BASE_DIR / path
+
+    path = path.resolve()
+    upload_root = UPLOAD_DIR.resolve()
+
+    try:
+        path.relative_to(upload_root)
+    except ValueError:
+        raise HTTPException(
+            status_code=403,
+            detail="Access to this file is not allowed",
+        )
+
+    return path
+
+
+# --------------------------------------------------
+# AUTHENTICATION
+# --------------------------------------------------
 
 def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security_scheme),
-    db: Session = Depends(get_db)
+    credentials: HTTPAuthorizationCredentials | None = Depends(
+        security_scheme
+    ),
+    db: Session = Depends(get_db),
 ):
-    token = credentials.credentials
+    if credentials is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
-    payload = verify_access_token(token)
+    payload = verify_access_token(credentials.credentials)
 
     if not payload:
         raise HTTPException(
             status_code=401,
             detail="Invalid or expired token",
-            headers={"WWW-Authenticate": "Bearer"}
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     user_id = payload.get("sub")
+    token_role = payload.get("role")
 
-    if not user_id:
+    try:
+        user_id = int(user_id)
+    except (TypeError, ValueError):
         raise HTTPException(
             status_code=401,
-            detail="Invalid token payload"
+            detail="Invalid token payload",
         )
 
     user = db.query(models.User).filter(
-        models.User.id == int(user_id)
+        models.User.id == user_id
     ).first()
 
     if not user:
         raise HTTPException(
             status_code=401,
-            detail="User not found"
+            detail="User not found",
+        )
+
+    if user.role != token_role:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid user role in token",
         )
 
     if user.status != "approved":
         raise HTTPException(
             status_code=403,
-            detail="Account is not approved"
+            detail="Account is not approved",
         )
 
     return user
 
 
 def get_current_admin(
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     if current_user.role != "admin":
         raise HTTPException(
             status_code=403,
-            detail="Admin access required"
+            detail="Admin access required",
         )
 
     return current_user
 
 
 def get_current_contractor(
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     if current_user.role != "contractor":
         raise HTTPException(
             status_code=403,
-            detail="Contractor access required"
+            detail="Contractor access required",
         )
 
     if not current_user.contractor_id:
         raise HTTPException(
             status_code=403,
-            detail="Contractor profile not linked to account"
+            detail="Contractor profile not linked to account",
         )
 
     return current_user
 
 
+# --------------------------------------------------
+# DATABASE AND APPLICATION
+# --------------------------------------------------
 
-# Create database tables
 models.Base.metadata.create_all(bind=engine)
-
 
 app = FastAPI(
     title="VendorVault",
     description="Contractor document management system",
-    version="0.2.0"
+    version="0.3.0",
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://127.0.0.1:5500",
-        "http://localhost:5500"
+        "http://localhost:5500",
     ],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-UPLOAD_DIR = Path("uploads")
-UPLOAD_DIR.mkdir(exist_ok=True)
+
+# --------------------------------------------------
+# REQUEST SIZE CHECK
+# --------------------------------------------------
+
+@app.middleware("http")
+async def check_upload_request_size(request: Request, call_next):
+    if (
+        request.method == "POST"
+        and request.url.path.endswith("/documents")
+    ):
+        content_length = request.headers.get("content-length")
+
+        if content_length:
+            try:
+                request_size = int(content_length)
+            except ValueError:
+                return JSONResponse(
+                    status_code=400,
+                    content={"detail": "Invalid Content-Length"},
+                )
+
+            # Allow additional multipart form overhead.
+            if request_size > MAX_FILE_SIZE + (1024 * 1024):
+                return JSONResponse(
+                    status_code=413,
+                    content={"detail": "Upload request is too large"},
+                )
+
+    return await call_next(request)
+
+
+# --------------------------------------------------
+# BASIC ROUTES
+# --------------------------------------------------
 
 @app.get("/")
 def home():
     return {
         "message": "Welcome to VendorVault!",
-        "status": "running"
+        "status": "running",
     }
 
 
@@ -132,16 +259,18 @@ def health_check():
     return {"status": "healthy"}
 
 
-# Get logged-in contractor's own profile
+# --------------------------------------------------
+# CONTRACTOR PROFILE
+# --------------------------------------------------
+
 @app.get(
     "/contractor/me",
-    response_model=schemas.ContractorResponse
+    response_model=schemas.ContractorResponse,
 )
 def get_my_profile(
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_contractor)
+    current_user: models.User = Depends(get_current_contractor),
 ):
-
     contractor = db.query(models.Contractor).filter(
         models.Contractor.id == current_user.contractor_id
     ).first()
@@ -149,23 +278,21 @@ def get_my_profile(
     if not contractor:
         raise HTTPException(
             status_code=404,
-            detail="Contractor profile not found"
+            detail="Contractor profile not found",
         )
 
     return contractor
 
 
-# Update logged-in contractor's own profile
 @app.patch(
     "/contractor/me",
-    response_model=schemas.ContractorResponse
+    response_model=schemas.ContractorResponse,
 )
 def update_my_profile(
     contractor_data: schemas.ContractorSelfUpdate,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_contractor)
+    current_user: models.User = Depends(get_current_contractor),
 ):
-
     contractor = db.query(models.Contractor).filter(
         models.Contractor.id == current_user.contractor_id
     ).first()
@@ -173,7 +300,7 @@ def update_my_profile(
     if not contractor:
         raise HTTPException(
             status_code=404,
-            detail="Contractor profile not found"
+            detail="Contractor profile not found",
         )
 
     update_data = contractor_data.model_dump(exclude_unset=True)
@@ -181,136 +308,171 @@ def update_my_profile(
     if not update_data:
         raise HTTPException(
             status_code=400,
-            detail="No update data provided"
+            detail="No update data provided",
         )
 
     for key, value in update_data.items():
         setattr(contractor, key, value)
 
-    db.commit()
-    db.refresh(contractor)
+    try:
+        db.commit()
+        db.refresh(contractor)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Profile update conflicts with existing data",
+        )
+    except Exception:
+        db.rollback()
+        logger.exception("Contractor profile update failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Could not update profile",
+        )
 
     return contractor
 
 
-# Contractor Dashboard Statistics
+# --------------------------------------------------
+# CONTRACTOR DASHBOARD STATISTICS
+# --------------------------------------------------
+
 @app.get("/contractor/dashboard/stats")
 def get_contractor_dashboard_stats(
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_contractor)
+    current_user: models.User = Depends(get_current_contractor),
 ):
-
     today = date.today()
     next_30_days = today + timedelta(days=30)
 
-    documents = db.query(models.Document).filter(
+    stats = db.query(
+        func.count(models.Document.id).label("total_documents"),
+
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        models.Document.expiry_date < today,
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("expired_documents"),
+
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        models.Document.expiry_date.between(
+                            today, next_30_days
+                        ),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("expiring_soon"),
+
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        models.Document.expiry_date > next_30_days,
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("valid_documents"),
+    ).filter(
         models.Document.contractor_id == current_user.contractor_id
-    ).all()
-
-    total_documents = len(documents)
-    expiring_soon = 0
-    valid_documents = 0
-    expired_documents = 0
-
-    for document in documents:
-
-        if document.expiry_date is None:
-            continue
-
-        if document.expiry_date < today:
-            expired_documents += 1
-
-        elif document.expiry_date <= next_30_days:
-            expiring_soon += 1
-
-        else:
-            valid_documents += 1
+    ).one()
 
     return {
-        "total_documents": total_documents,
-        "expiring_soon": expiring_soon,
-        "valid_documents": valid_documents,
-        "expired_documents": expired_documents
+        "total_documents": stats.total_documents,
+        "expiring_soon": stats.expiring_soon,
+        "valid_documents": stats.valid_documents,
+        "expired_documents": stats.expired_documents,
     }
 
 
-# Contractor Recent Documents
 @app.get("/contractor/dashboard/recent-documents")
 def get_contractor_recent_documents(
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_contractor)
+    current_user: models.User = Depends(get_current_contractor),
 ):
-
     documents = db.query(models.Document).filter(
         models.Document.contractor_id == current_user.contractor_id
     ).order_by(
         models.Document.upload_date.desc(),
-        models.Document.id.desc()
+        models.Document.id.desc(),
     ).limit(5).all()
 
-    recent_documents = []
-
-    for document in documents:
-        recent_documents.append({
+    return [
+        {
             "id": document.id,
             "document_name": document.document_name,
             "upload_date": document.upload_date,
-            "expiry_date": document.expiry_date
-        })
+            "expiry_date": document.expiry_date,
+        }
+        for document in documents
+    ]
 
-    return recent_documents
 
+# --------------------------------------------------
+# REGISTRATION
+# --------------------------------------------------
 
-# Contractor Registration
 @app.post("/register", status_code=201)
 def register_contractor(
     user_data: schemas.UserRegister,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
-    email = str(user_data.email).lower()
+    email = str(user_data.email).strip().lower()
 
-    # Check whether email is already registered
     existing_user = db.query(models.User).filter(
-        models.User.email.ilike(email)
+        func.lower(models.User.email) == email
     ).first()
 
     if existing_user:
         raise HTTPException(
             status_code=409,
-            detail="Email is already registered"
+            detail="Email is already registered",
         )
 
-    # Prevent duplicate contractor profiles
     existing_contractor = db.query(models.Contractor).filter(
-        models.Contractor.email.ilike(email)
+        func.lower(models.Contractor.email) == email
     ).first()
 
     if existing_contractor:
         raise HTTPException(
             status_code=409,
-            detail="A contractor profile with this email already exists"
+            detail="A contractor profile with this email already exists",
         )
 
     try:
-        # Create contractor profile
         new_contractor = models.Contractor(
             name=user_data.name,
             company_name=user_data.company_name,
             email=email,
             phone=user_data.phone,
-            service_type=user_data.service_type
+            service_type=user_data.service_type,
         )
 
         db.add(new_contractor)
         db.flush()
 
-        # Create user account
         new_user = models.User(
             email=email,
             hashed_password=hash_password(user_data.password),
             role="contractor",
             status="pending",
-            contractor_id=new_contractor.id
+            contractor_id=new_contractor.id,
         )
 
         db.add(new_user)
@@ -318,87 +480,129 @@ def register_contractor(
 
         return {
             "message": "Registration successful. Awaiting admin approval.",
-            "status": "pending"
+            "status": "pending",
         }
 
     except IntegrityError:
         db.rollback()
         raise HTTPException(
             status_code=409,
-            detail="Email is already registered"
+            detail="Email is already registered",
         )
 
     except Exception:
         db.rollback()
+        logger.exception("Contractor registration failed")
         raise HTTPException(
             status_code=500,
-            detail="Registration failed"
+            detail="Registration failed",
         )
 
 
-# User Login
+# --------------------------------------------------
+# LOGIN
+# --------------------------------------------------
+
 @app.post("/login")
 def login_user(
     user_data: schemas.UserLogin,
-    db: Session = Depends(get_db)
+    request: Request,
+    db: Session = Depends(get_db),
 ):
-    email = str(user_data.email).lower()
+    email = str(user_data.email).strip().lower()
+    client_ip = request.client.host if request.client else "unknown"
+    rate_key = f"{client_ip}:{email}"
+
+    current_time = time.monotonic()
+
+    blocked_until = login_blocked_until.get(rate_key)
+
+    if blocked_until and current_time < blocked_until:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many login attempts. Please try again later.",
+        )
+
+    if blocked_until and current_time >= blocked_until:
+        login_blocked_until.pop(rate_key, None)
+        login_attempts.pop(rate_key, None)
 
     user = db.query(models.User).filter(
-        models.User.email == email
+        func.lower(models.User.email) == email
     ).first()
 
     if not user or not verify_password(
         user_data.password,
-        user.hashed_password
+        user.hashed_password,
     ):
+        attempts = login_attempts[rate_key]
+
+        # Keep only attempts within the blocking window.
+        attempts[:] = [
+            attempt
+            for attempt in attempts
+            if current_time - attempt < LOGIN_BLOCK_SECONDS
+        ]
+
+        attempts.append(current_time)
+
+        if len(attempts) >= MAX_LOGIN_ATTEMPTS:
+            login_blocked_until[rate_key] = (
+                current_time + LOGIN_BLOCK_SECONDS
+            )
+
         raise HTTPException(
             status_code=401,
-            detail="Invalid email or password"
+            detail="Invalid email or password",
         )
 
     if user.status != "approved":
         raise HTTPException(
             status_code=403,
-            detail="Your account is awaiting admin approval"
+            detail="Your account is awaiting admin approval",
         )
+
+    login_attempts.pop(rate_key, None)
+    login_blocked_until.pop(rate_key, None)
 
     access_token = create_access_token(
         data={
             "sub": str(user.id),
-            "role": user.role
+            "role": user.role,
         }
     )
 
     return {
         "access_token": access_token,
-        "token_type": "bearer"
+        "token_type": "bearer",
+        "role": user.role,
     }
 
 
-# Get all pending contractor registrations
+# --------------------------------------------------
+# ADMIN: PENDING CONTRACTORS
+# --------------------------------------------------
+
 @app.get("/admin/pending-contractors")
 def get_pending_contractors(
     db: Session = Depends(get_db),
-    current_admin: models.User = Depends(get_current_admin)
+    current_admin: models.User = Depends(get_current_admin),
 ):
     results = db.query(
         models.User,
-        models.Contractor
+        models.Contractor,
     ).join(
         models.Contractor,
-        models.User.contractor_id == models.Contractor.id
+        models.User.contractor_id == models.Contractor.id,
     ).filter(
         models.User.role == "contractor",
-        models.User.status == "pending"
+        models.User.status == "pending",
     ).order_by(
         models.User.id.desc()
     ).all()
 
-    pending_contractors = []
-
-    for user, contractor in results:
-        pending_contractors.append({
+    return [
+        {
             "user_id": user.id,
             "contractor_id": contractor.id,
             "name": contractor.name,
@@ -406,150 +610,208 @@ def get_pending_contractors(
             "email": user.email,
             "phone": contractor.phone,
             "service_type": contractor.service_type,
-            "status": user.status
-        })
+            "status": user.status,
+        }
+        for user, contractor in results
+    ]
 
-    return pending_contractors
 
-
-# Approve contractor registration
 @app.patch("/admin/approve-contractor/{user_id}")
 def approve_contractor(
     user_id: int,
     db: Session = Depends(get_db),
-    current_admin: models.User = Depends(get_current_admin)
+    current_admin: models.User = Depends(get_current_admin),
 ):
     user = db.query(models.User).filter(
         models.User.id == user_id,
-        models.User.role == "contractor"
+        models.User.role == "contractor",
     ).first()
 
     if not user:
         raise HTTPException(
             status_code=404,
-            detail="Contractor account not found"
+            detail="Contractor account not found",
         )
 
     if user.status == "approved":
         raise HTTPException(
             status_code=400,
-            detail="Contractor is already approved"
+            detail="Contractor is already approved",
         )
 
     if user.status != "pending":
         raise HTTPException(
             status_code=400,
-            detail="Only pending accounts can be approved"
+            detail="Only pending accounts can be approved",
         )
 
     user.status = "approved"
 
-    db.commit()
-    db.refresh(user)
+    try:
+        db.commit()
+        db.refresh(user)
+    except Exception:
+        db.rollback()
+        logger.exception("Contractor approval failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Could not approve contractor",
+        )
 
     return {
         "message": "Contractor approved successfully",
         "user_id": user.id,
-        "status": user.status
+        "status": user.status,
     }
 
-# Add contractor
+
+# --------------------------------------------------
+# ADMIN: CONTRACTOR MANAGEMENT
+# --------------------------------------------------
+
+
 @app.post(
     "/contractors",
     response_model=schemas.ContractorResponse,
-    status_code=201
+    status_code=201,
 )
 def create_contractor(
     contractor: schemas.ContractorCreate,
     db: Session = Depends(get_db),
-    current_admin: models.User = Depends(get_current_admin)
+    current_admin: models.User = Depends(get_current_admin),
 ):
-    try:
-        new_contractor = models.Contractor(**contractor.model_dump())
+    contractor_data = contractor.model_dump()
 
+    # Normalize email before checking and saving.
+    email = contractor_data.get("email")
+
+    if email:
+        email = str(email).strip().lower()
+        contractor_data["email"] = email
+
+        # Check existing contractor profiles.
+        existing_contractor = db.query(
+            models.Contractor
+        ).filter(
+            func.lower(models.Contractor.email) == email
+        ).first()
+
+        if existing_contractor:
+            raise HTTPException(
+                status_code=409,
+                detail="A contractor with this email already exists",
+            )
+
+        # Check existing user accounts.
+        existing_user = db.query(models.User).filter(
+            func.lower(models.User.email) == email
+        ).first()
+
+        if existing_user:
+            raise HTTPException(
+                status_code=409,
+                detail="This email is already registered to a user account",
+            )
+
+    new_contractor = models.Contractor(**contractor_data)
+
+    try:
         db.add(new_contractor)
         db.commit()
         db.refresh(new_contractor)
 
-        return new_contractor
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Contractor could not be created due to conflicting data",
+        )
 
     except Exception:
         db.rollback()
+        logger.exception("Contractor creation failed")
         raise HTTPException(
             status_code=500,
-            detail="Could not create contractor"
+            detail="Could not create contractor",
         )
 
+    return new_contractor
 
-# Get all contractors
-@app.get("/contractors", response_model=list[schemas.ContractorResponse])
+@app.get(
+    "/contractors",
+    response_model=list[schemas.ContractorResponse],
+)
 def get_contractors(
     name: str | None = None,
     company_name: str | None = None,
     service_type: str | None = None,
     db: Session = Depends(get_db),
-    current_admin: models.User = Depends(get_current_admin)
+    current_admin: models.User = Depends(get_current_admin),
 ):
     query = db.query(models.Contractor)
 
     if name:
         query = query.filter(
-            models.Contractor.name.ilike(f"%{name}%")
+            models.Contractor.name.ilike(f"%{name.strip()}%")
         )
 
     if company_name:
         query = query.filter(
-            models.Contractor.company_name.ilike(f"%{company_name}%")
+            models.Contractor.company_name.ilike(
+                f"%{company_name.strip()}%"
+            )
         )
 
     if service_type:
         query = query.filter(
-            models.Contractor.service_type.ilike(f"%{service_type}%")
+            models.Contractor.service_type.ilike(
+                f"%{service_type.strip()}%"
+            )
         )
 
-    contractors = query.all()
-
-    return contractors
+    return query.order_by(models.Contractor.id.desc()).all()
 
 
-# Get contractor by ID
-@app.get("/contractors/{contractor_id}", response_model=schemas.ContractorResponse)
+@app.get(
+    "/contractors/{contractor_id}",
+    response_model=schemas.ContractorResponse,
+)
 def get_contractor(
     contractor_id: int,
     db: Session = Depends(get_db),
-    current_admin: models.User = Depends(get_current_admin)
+    current_admin: models.User = Depends(get_current_admin),
 ):
-
     contractor = db.query(models.Contractor).filter(
         models.Contractor.id == contractor_id
     ).first()
 
-    if contractor is None:
+    if not contractor:
         raise HTTPException(
             status_code=404,
-            detail="Contractor not found"
+            detail="Contractor not found",
         )
 
     return contractor
 
 
-# PATCH - Update contractor
-@app.patch("/contractors/{contractor_id}", response_model=schemas.ContractorResponse)
+@app.patch(
+    "/contractors/{contractor_id}",
+    response_model=schemas.ContractorResponse,
+)
 def update_contractor(
     contractor_id: int,
     contractor_data: schemas.ContractorUpdate,
     db: Session = Depends(get_db),
-    current_admin: models.User = Depends(get_current_admin)
+    current_admin: models.User = Depends(get_current_admin),
 ):
-
     contractor = db.query(models.Contractor).filter(
         models.Contractor.id == contractor_id
     ).first()
 
-    if contractor is None:
+    if not contractor:
         raise HTTPException(
             status_code=404,
-            detail="Contractor not found"
+            detail="Contractor not found",
         )
 
     update_data = contractor_data.model_dump(exclude_unset=True)
@@ -557,439 +819,533 @@ def update_contractor(
     if not update_data:
         raise HTTPException(
             status_code=400,
-            detail="No update data provided"
+            detail="No update data provided",
         )
 
     for key, value in update_data.items():
         setattr(contractor, key, value)
 
-    db.commit()
-    db.refresh(contractor)
+    try:
+        db.commit()
+        db.refresh(contractor)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Contractor update conflicts with existing data",
+        )
+    except Exception:
+        db.rollback()
+        logger.exception("Contractor update failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Could not update contractor",
+        )
 
     return contractor
 
 
-# Delete contractor
 @app.delete("/contractors/{contractor_id}")
 def delete_contractor(
     contractor_id: int,
     db: Session = Depends(get_db),
-    current_admin: models.User = Depends(get_current_admin)
+    current_admin: models.User = Depends(get_current_admin),
 ):
-
     contractor = db.query(models.Contractor).filter(
         models.Contractor.id == contractor_id
     ).first()
 
-    if contractor is None:
+    if not contractor:
         raise HTTPException(
             status_code=404,
-            detail="Contractor not found"
+            detail="Contractor not found",
         )
 
-    db.delete(contractor)
-    db.commit()
+    has_documents = db.query(models.Document.id).filter(
+        models.Document.contractor_id == contractor_id
+    ).first()
+
+    if has_documents:
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot delete contractor while documents exist",
+        )
+
+    linked_user = db.query(models.User.id).filter(
+        models.User.contractor_id == contractor_id
+    ).first()
+
+    if linked_user:
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot delete contractor while a user account is linked",
+        )
+
+    try:
+        db.delete(contractor)
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Contractor deletion failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Could not delete contractor",
+        )
 
     return {"message": "Contractor deleted successfully"}
+
+
+# --------------------------------------------------
+# DOCUMENT UPLOAD
+# --------------------------------------------------
 
 @app.post(
     "/contractors/{contractor_id}/documents",
     response_model=schemas.DocumentResponse,
-    status_code=201
+    status_code=201,
 )
 def upload_document(
     contractor_id: int,
     document_name: str = Form(
-    ...,
-    min_length=2,
-    max_length=150
-),
+        ...,
+        min_length=2,
+        max_length=150,
+    ),
     file: UploadFile = File(...),
     expiry_date: date | None = Form(None),
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     document_name = document_name.strip()
-    # Check upload permissions
+
+    if len(document_name) < 2:
+        raise HTTPException(
+            status_code=422,
+            detail="Document name must contain at least 2 characters",
+        )
+
     if current_user.role == "contractor":
         if current_user.contractor_id != contractor_id:
             raise HTTPException(
-            status_code=403,
-            detail="You can only upload documents to your own profile"
-        )
-
+                status_code=403,
+                detail="You can only upload documents to your own profile",
+            )
     elif current_user.role != "admin":
         raise HTTPException(
-        status_code=403,
-        detail="Access denied"
-    )
-    if len(document_name) < 2:
-        raise HTTPException(
-        status_code=422,
-        detail="Document name must contain at least 2 characters"
-    )
-    # 1. Check contractor exists
+            status_code=403,
+            detail="Access denied",
+        )
+
     contractor = db.query(models.Contractor).filter(
         models.Contractor.id == contractor_id
     ).first()
 
-    if contractor is None:
+    if not contractor:
         raise HTTPException(
             status_code=404,
-            detail="Contractor not found"
+            detail="Contractor not found",
         )
 
-    # 2. Validate PDF extension
     if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
         raise HTTPException(
             status_code=400,
-            detail="Only PDF files are allowed"
+            detail="Only PDF files are allowed",
         )
 
-    # 3. Validate PDF content type
     if file.content_type != "application/pdf":
         raise HTTPException(
             status_code=400,
-            detail="Invalid file type"
+            detail="Invalid file type",
         )
 
-    # 4. Read and validate PDF content
-    file_content = file.file.read(10 * 1024 * 1024 + 1)
+    file_content = file.file.read(MAX_FILE_SIZE + 1)
+
+    if len(file_content) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail="File size cannot exceed 10 MB",
+        )
 
     if not file_content.startswith(b"%PDF-"):
         raise HTTPException(
             status_code=400,
-            detail="Invalid PDF file"
+            detail="Invalid PDF file",
         )
 
-    if len(file_content) > 10 * 1024 * 1024:
-        raise HTTPException(
-            status_code=413,
-            detail="File size cannot exceed 10 MB"
-        )
-    # Validate PDF structure
     try:
         pdf_reader = PdfReader(BytesIO(file_content), strict=True)
 
         if len(pdf_reader.pages) == 0:
             raise HTTPException(
                 status_code=400,
-                detail="PDF must contain at least one page"
+                detail="PDF must contain at least one page",
             )
 
     except HTTPException:
         raise
-
     except Exception:
         raise HTTPException(
             status_code=400,
-            detail="Corrupted or invalid PDF file"
+            detail="Corrupted or invalid PDF file",
         )
-    # 5. Generate unique filename
+
     unique_filename = f"{uuid4().hex}.pdf"
     file_path = UPLOAD_DIR / unique_filename
 
-    # 6. Save file
-    file_path.write_bytes(file_content)
-
-    # 7. Save document details in database
-    new_document = models.Document(
-        contractor_id=contractor_id,
-        document_name=document_name,
-        file_name=unique_filename,
-        file_path=str(file_path),
-        upload_date=date.today(),
-        expiry_date=expiry_date
-    )
-
     try:
+        file_path.write_bytes(file_content)
+
+        new_document = models.Document(
+            contractor_id=contractor_id,
+            document_name=document_name,
+            file_name=unique_filename,
+            file_path=str(file_path.resolve()),
+            upload_date=date.today(),
+            expiry_date=expiry_date,
+        )
+
         db.add(new_document)
         db.commit()
         db.refresh(new_document)
+
     except Exception:
         db.rollback()
-        file_path.unlink(missing_ok=True)
+
+        try:
+            file_path.unlink(missing_ok=True)
+        except OSError:
+            logger.exception("Could not remove incomplete uploaded file")
+
+        logger.exception("Document upload failed")
+
         raise HTTPException(
             status_code=500,
-            detail="Could not save document"
+            detail="Could not save document",
         )
 
     return new_document
 
+
+# --------------------------------------------------
+# GET CONTRACTOR DOCUMENTS
+# --------------------------------------------------
+
 @app.get(
     "/contractors/{contractor_id}/documents",
-    response_model=list[schemas.DocumentResponse]
+    response_model=list[schemas.DocumentResponse],
 )
 def get_documents(
     contractor_id: int,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
-    # Check document access permissions
     if current_user.role == "contractor":
         if current_user.contractor_id != contractor_id:
             raise HTTPException(
-            status_code=403,
-            detail="You can only view your own documents"
-        )
-
+                status_code=403,
+                detail="You can only view your own documents",
+            )
     elif current_user.role != "admin":
         raise HTTPException(
-        status_code=403,
-        detail="Access denied"
-    )
-    # Check contractor exists
+            status_code=403,
+            detail="Access denied",
+        )
+
     contractor = db.query(models.Contractor).filter(
         models.Contractor.id == contractor_id
     ).first()
 
-    if contractor is None:
+    if not contractor:
         raise HTTPException(
             status_code=404,
-            detail="Contractor not found"
+            detail="Contractor not found",
         )
 
-    # Get all documents of contractor
-    documents = db.query(models.Document).filter(
+    return db.query(models.Document).filter(
         models.Document.contractor_id == contractor_id
+    ).order_by(
+        models.Document.id.desc()
     ).all()
 
-    return documents
+
+# --------------------------------------------------
+# DOWNLOAD DOCUMENT
+# --------------------------------------------------
 
 @app.get("/documents/{document_id}/download")
 def download_document(
     document_id: int,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
     document = db.query(models.Document).filter(
         models.Document.id == document_id
     ).first()
 
-    if document is None:
+    if not document:
         raise HTTPException(
             status_code=404,
-            detail="Document not found"
+            detail="Document not found",
         )
-    # Check document access permissions
+
     if current_user.role == "contractor":
         if current_user.contractor_id != document.contractor_id:
             raise HTTPException(
-            status_code=403,
-            detail="You can only download your own documents"
-        )
-
+                status_code=403,
+                detail="You can only download your own documents",
+            )
     elif current_user.role != "admin":
         raise HTTPException(
-        status_code=403,
-        detail="Access denied"
-    )
-    upload_dir = UPLOAD_DIR.resolve()
-    file_path = Path(document.file_path).resolve()
-
-    # Ensure the requested file is inside uploads directory
-    try:
-        file_path.relative_to(upload_dir)
-    except ValueError:
-        raise HTTPException(
             status_code=403,
-            detail="Access to this file is not allowed"
+            detail="Access denied",
         )
+
+    file_path = resolve_upload_path(document.file_path)
 
     if not file_path.is_file():
         raise HTTPException(
             status_code=404,
-            detail="File not found on server"
+            detail="File not found on server",
         )
 
     return FileResponse(
         path=file_path,
         media_type="application/pdf",
-        filename=file_path.name
+        filename=document.file_name,
     )
+
+
+# --------------------------------------------------
+# DELETE DOCUMENT
+# --------------------------------------------------
 
 @app.delete("/documents/{document_id}")
 def delete_document(
     document_id: int,
     db: Session = Depends(get_db),
-    current_admin: models.User = Depends(get_current_admin)
+    current_admin: models.User = Depends(get_current_admin),
 ):
     document = db.query(models.Document).filter(
         models.Document.id == document_id
     ).first()
 
-    if document is None:
+    if not document:
         raise HTTPException(
             status_code=404,
-            detail="Document not found"
+            detail="Document not found",
         )
 
-    file_path = Path(document.file_path)
+    file_path = resolve_upload_path(document.file_path)
 
-    if file_path.is_file():
-        file_path.unlink()
+    try:
+        # First commit the database deletion.
+        db.delete(document)
+        db.commit()
 
-    db.delete(document)
-    db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Document database deletion failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Could not delete document",
+        )
 
-    return {
-        "message": "Document deleted successfully"
-    }
+    # Then remove the physical file.
+    try:
+        file_path.unlink(missing_ok=True)
+    except OSError:
+        # Database deletion has succeeded. Log orphaned file for cleanup.
+        logger.exception(
+            "Document record deleted, but physical file cleanup failed: %s",
+            file_path,
+        )
+
+    return {"message": "Document deleted successfully"}
+
+
+# --------------------------------------------------
+# UPDATE DOCUMENT EXPIRY
+# --------------------------------------------------
 
 @app.patch("/documents/{document_id}/expiry")
 def update_document_expiry(
     document_id: int,
     expiry_date: date,
     db: Session = Depends(get_db),
-    current_admin: models.User = Depends(get_current_admin)
+    current_admin: models.User = Depends(get_current_admin),
 ):
     document = db.query(models.Document).filter(
         models.Document.id == document_id
     ).first()
 
-    if document is None:
+    if not document:
         raise HTTPException(
             status_code=404,
-            detail="Document not found"
+            detail="Document not found",
         )
 
     document.expiry_date = expiry_date
 
-    db.commit()
-    db.refresh(document)
+    try:
+        db.commit()
+        db.refresh(document)
+    except Exception:
+        db.rollback()
+        logger.exception("Document expiry update failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Could not update expiry date",
+        )
 
     return {
         "message": "Expiry date updated successfully",
         "document_id": document.id,
-        "expiry_date": document.expiry_date
+        "expiry_date": document.expiry_date,
     }
 
 
+# --------------------------------------------------
+# ADMIN DASHBOARD STATISTICS
+# --------------------------------------------------
 
-# Dashboard Statistics
 @app.get("/dashboard/stats")
 def get_dashboard_stats(
     db: Session = Depends(get_db),
-    current_admin: models.User = Depends(get_current_admin)
+    current_admin: models.User = Depends(get_current_admin),
 ):
-
     today = date.today()
     next_30_days = today + timedelta(days=30)
 
-    # Total contractors
     total_contractors = db.query(
-        models.Contractor
-    ).count()
+        func.count(models.Contractor.id)
+    ).scalar() or 0
 
-    # Total documents
-    total_documents = db.query(
-        models.Document
-    ).count()
+    stats = db.query(
+        func.count(models.Document.id).label("total_documents"),
 
-    # Documents with expiry dates
-    documents = db.query(
-        models.Document
-    ).filter(
-        models.Document.expiry_date.isnot(None)
-    ).all()
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        models.Document.expiry_date < today,
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("expired_documents"),
 
-    expiring_soon = 0
-    valid_documents = 0
-    expired_documents = 0
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        models.Document.expiry_date.between(
+                            today, next_30_days
+                        ),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("expiring_soon"),
 
-    for document in documents:
-
-        if document.expiry_date < today:
-            expired_documents += 1
-
-        elif document.expiry_date <= next_30_days:
-            expiring_soon += 1
-
-        else:
-            valid_documents += 1
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        models.Document.expiry_date > next_30_days,
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("valid_documents"),
+    ).one()
 
     return {
         "total_contractors": total_contractors,
-        "total_documents": total_documents,
-        "expiring_soon": expiring_soon,
-        "valid_documents": valid_documents,
-        "expired_documents": expired_documents
+        "total_documents": stats.total_documents,
+        "expiring_soon": stats.expiring_soon,
+        "valid_documents": stats.valid_documents,
+        "expired_documents": stats.expired_documents,
     }
 
 
-# Recent Contractors
+# --------------------------------------------------
+# RECENT CONTRACTORS
+# --------------------------------------------------
 
-# Recent Contractors
 @app.get(
     "/dashboard/recent-contractors",
-    response_model=list[schemas.ContractorResponse]
+    response_model=list[schemas.ContractorResponse],
 )
 def get_recent_contractors(
     db: Session = Depends(get_db),
-    current_admin: models.User = Depends(get_current_admin)
+    current_admin: models.User = Depends(get_current_admin),
 ):
-
-    contractors = db.query(
-        models.Contractor
-    ).order_by(
+    return db.query(models.Contractor).order_by(
         models.Contractor.id.desc()
     ).limit(5).all()
 
-    return contractors
 
+# --------------------------------------------------
+# RECENT DOCUMENTS
+# --------------------------------------------------
 
-
-# Recent Documents
 @app.get("/dashboard/recent-documents")
 def get_recent_documents(
     db: Session = Depends(get_db),
-    current_admin: models.User = Depends(get_current_admin)
+    current_admin: models.User = Depends(get_current_admin),
 ):
-
     results = db.query(
         models.Document,
-        models.Contractor.name
+        models.Contractor.name,
     ).join(
         models.Contractor,
-        models.Document.contractor_id == models.Contractor.id
+        models.Document.contractor_id == models.Contractor.id,
     ).order_by(
         models.Document.upload_date.desc(),
-        models.Document.id.desc()
+        models.Document.id.desc(),
     ).limit(5).all()
 
-    recent_documents = []
-
-    for document, contractor_name in results:
-        recent_documents.append({
+    return [
+        {
             "id": document.id,
             "document_name": document.document_name,
             "contractor_name": contractor_name,
             "upload_date": document.upload_date,
-            "expiry_date": document.expiry_date
-        })
+            "expiry_date": document.expiry_date,
+        }
+        for document, contractor_name in results
+    ]
 
-    return recent_documents
+
+# --------------------------------------------------
+# ALL DOCUMENTS
+# --------------------------------------------------
 
 @app.get("/documents")
 def get_all_documents(
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
-
     query = db.query(
         models.Document,
         models.Contractor.name,
-        models.Contractor.company_name
+        models.Contractor.company_name,
     ).join(
         models.Contractor,
-        models.Document.contractor_id == models.Contractor.id
+        models.Document.contractor_id == models.Contractor.id,
     )
 
     if current_user.role == "contractor":
         if not current_user.contractor_id:
             raise HTTPException(
                 status_code=403,
-                detail="Contractor profile not linked to account"
+                detail="Contractor profile not linked to account",
             )
 
         query = query.filter(
@@ -999,18 +1355,15 @@ def get_all_documents(
     elif current_user.role != "admin":
         raise HTTPException(
             status_code=403,
-            detail="Access denied"
+            detail="Access denied",
         )
 
     results = query.order_by(
         models.Document.id.desc()
     ).all()
 
-    documents = []
-
-    for document, contractor_name, company_name in results:
-
-        documents.append({
+    return [
+        {
             "id": document.id,
             "contractor_id": document.contractor_id,
             "contractor_name": contractor_name,
@@ -1018,27 +1371,31 @@ def get_all_documents(
             "document_name": document.document_name,
             "file_name": document.file_name,
             "upload_date": document.upload_date,
-            "expiry_date": document.expiry_date
-        })
+            "expiry_date": document.expiry_date,
+        }
+        for document, contractor_name, company_name in results
+    ]
 
-    return documents
+
+# --------------------------------------------------
+# DOCUMENT EXPIRY STATUS
+# --------------------------------------------------
 
 @app.get("/documents/expiry-status")
 def get_expiry_status(
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user)
+    current_user: models.User = Depends(get_current_user),
 ):
-
     today = date.today()
     next_30_days = today + timedelta(days=30)
 
     query = db.query(
         models.Document,
         models.Contractor.name,
-        models.Contractor.company_name
+        models.Contractor.company_name,
     ).join(
         models.Contractor,
-        models.Document.contractor_id == models.Contractor.id
+        models.Document.contractor_id == models.Contractor.id,
     ).filter(
         models.Document.expiry_date.isnot(None)
     )
@@ -1047,7 +1404,7 @@ def get_expiry_status(
         if not current_user.contractor_id:
             raise HTTPException(
                 status_code=403,
-                detail="Contractor profile not linked to account"
+                detail="Contractor profile not linked to account",
             )
 
         query = query.filter(
@@ -1057,17 +1414,18 @@ def get_expiry_status(
     elif current_user.role != "admin":
         raise HTTPException(
             status_code=403,
-            detail="Access denied"
+            detail="Access denied",
         )
 
-    results = query.all()
+    results = query.order_by(
+        models.Document.expiry_date.asc()
+    ).all()
 
     expired = []
     expiring_soon = []
     valid = []
 
     for document, contractor_name, company_name in results:
-
         document_data = {
             "id": document.id,
             "contractor_id": document.contractor_id,
@@ -1076,7 +1434,7 @@ def get_expiry_status(
             "document_name": document.document_name,
             "file_name": document.file_name,
             "upload_date": document.upload_date,
-            "expiry_date": document.expiry_date
+            "expiry_date": document.expiry_date,
         }
 
         if document.expiry_date < today:
@@ -1091,5 +1449,5 @@ def get_expiry_status(
     return {
         "expired": expired,
         "expiring_soon": expiring_soon,
-        "valid": valid
+        "valid": valid,
     }

@@ -1,7 +1,16 @@
 
-from sqlalchemy import Column, Integer, String, ForeignKey, Date
-from .database import Base
+from sqlalchemy import (
+    Column,
+    Integer,
+    String,
+    ForeignKey,
+    Date,
+    CheckConstraint,
+)
 from sqlalchemy.orm import relationship
+
+from .database import Base
+
 
 class Contractor(Base):
 
@@ -19,49 +28,102 @@ class Contractor(Base):
 
     service_type = Column(String(100), nullable=False)
 
-    documents = relationship("Document", back_populates="contractor")
+    # A contractor cannot be deleted while documents or
+    # a linked user account still exist.
+    documents = relationship(
+        "Document",
+        back_populates="contractor",
+        passive_deletes="all"
+    )
+
+    user = relationship(
+        "User",
+        back_populates="contractor",
+        uselist=False
+    )
+
 
 class Document(Base):
+
     __tablename__ = "documents"
 
     id = Column(Integer, primary_key=True, index=True)
 
     contractor_id = Column(
         Integer,
-        ForeignKey("contractors.id"),
+        ForeignKey(
+            "contractors.id",
+            ondelete="RESTRICT"
+        ),
         nullable=False
     )
 
     document_name = Column(String(150), nullable=False)
+
     file_name = Column(String(255), nullable=False)
+
     file_path = Column(String(500), nullable=False)
 
     upload_date = Column(Date, nullable=False)
+
     expiry_date = Column(Date, nullable=True)
 
-    contractor = relationship("Contractor", back_populates="documents")
+    contractor = relationship(
+        "Contractor",
+        back_populates="documents"
+    )
 
 
 class User(Base):
 
     __tablename__ = "users"
 
+    __table_args__ = (
+        CheckConstraint(
+            "role IN ('admin', 'contractor')",
+            name="check_user_role"
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'approved', 'rejected')",
+            name="check_user_status"
+        ),
+    )
+
     id = Column(Integer, primary_key=True, index=True)
 
-    email = Column(String(150), unique=True, nullable=False, index=True)
+    email = Column(
+        String(150),
+        unique=True,
+        nullable=False,
+        index=True
+    )
 
     hashed_password = Column(String(255), nullable=False)
 
-    role = Column(String(20), nullable=False, default="contractor")
+    role = Column(
+        String(20),
+        nullable=False,
+        default="contractor"
+    )
 
-    status = Column(String(20), nullable=False, default="pending")
+    status = Column(
+        String(20),
+        nullable=False,
+        default="pending"
+    )
 
     contractor_id = Column(
         Integer,
-        ForeignKey("contractors.id"),
+        ForeignKey(
+            "contractors.id",
+            ondelete="RESTRICT"
+        ),
         nullable=True,
         unique=True
     )
 
-    contractor = relationship("Contractor")
-
+    contractor = relationship(
+        "Contractor",
+        back_populates="user",
+        uselist=False
+    )

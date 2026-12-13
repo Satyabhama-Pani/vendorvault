@@ -18,6 +18,8 @@
 </head>
 
 <body>
+    <script src="js/admin-session.js"></script>
+
 
     <div class="app-container">
 
@@ -78,9 +80,21 @@
 
             </nav>
 
-            <div class="sidebar-footer">
-                <span class="status-dot"></span>
-                <span>System Operational</span>
+            <div class="sidebar-bottom">
+                <button
+                    type="button"
+                    class="sidebar-logout"
+                    id="logout-btn"
+                    aria-label="Log out of VendorVault"
+                    title="Logout"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <path d="M16 17l5-5-5-5"/>
+                        <path d="M21 12H9"/>
+                    </svg>
+                    <span>Logout</span>
+                </button>
             </div>
 
         </aside>

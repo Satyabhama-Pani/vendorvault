@@ -1758,3 +1758,452 @@ button:focus-visible {
     border: 1px solid #dc2626;
     color: #ffffff;
 }
+/* Admin Logout Button */
+.logout-btn {
+    background: transparent;
+    color: #64748b;
+    border: 1px solid #e2e8f0;
+    padding: 9px 15px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.logout-btn:hover {
+    background: #f8fafc;
+    color: #dc2626;
+    border-color: #fecaca;
+}
+/* Sidebar Bottom Section */
+.sidebar-bottom {
+    margin-top: auto;
+    padding-top: 20px;
+}
+
+.sidebar-logout {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    margin-top: 14px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #cbd5e1;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: 0.2s ease;
+}
+
+.sidebar-logout svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.sidebar-logout:hover {
+    background: rgba(239, 68, 68, 0.12);
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.2);
+}
+
+/* =========================================
+   CONSISTENT ADMIN SIDEBAR LOGOUT
+========================================= */
+
+.sidebar-bottom {
+    width: 100%;
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.sidebar-logout {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    margin: 0;
+    padding: 11px 14px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: #cbd5e1;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.sidebar-logout:hover {
+    background: rgba(239, 68, 68, 0.12);
+    color: #fca5a5;
+    border-color: rgba(248, 113, 113, 0.20);
+}
+
+.sidebar-logout:focus-visible {
+    outline: 3px solid rgba(147, 197, 253, 0.65);
+    outline-offset: 2px;
+}
+
+.sidebar-logout:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+@media (max-width: 600px) {
+    .sidebar-bottom {
+        margin-top: 12px;
+        padding-top: 10px;
+    }
+
+    .sidebar-logout {
+        width: 100%;
+        min-height: 40px;
+        padding: 9px 10px;
+    }
+}
+
+/* =========================================
+   CONTRACTOR PORTAL
+========================================= */
+.contractor-app .sidebar-bottom {
+    width: 100%;
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.contractor-page-content {
+    padding: 30px 36px 42px;
+    max-width: 1500px;
+    margin: 0 auto;
+}
+
+.contractor-welcome {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 25px 28px;
+    margin-bottom: 30px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: linear-gradient(110deg, #ffffff 0%, #f1f5ff 100%);
+}
+
+.contractor-welcome h2,
+.contractor-section-heading h2,
+.contractor-panel-heading h2 {
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.35px;
+}
+
+.contractor-welcome p,
+.contractor-section-heading p,
+.contractor-panel-heading p {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.contractor-link-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.contractor-section-heading {
+    margin-bottom: 17px;
+}
+
+.contractor-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 28px;
+}
+
+.contractor-stat-card {
+    min-width: 0;
+    padding: 21px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    box-shadow: var(--shadow);
+}
+
+.contractor-stat-icon {
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 17px;
+    border-radius: 11px;
+}
+
+.contractor-stat-icon svg,
+.contractor-file-icon svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.stat-blue { color: #3563e9; background: #edf2ff; }
+.stat-green { color: #16845a; background: #e8f7ef; }
+.stat-orange { color: #c47a19; background: #fff4df; }
+.stat-red { color: #d04444; background: #fff0f0; }
+
+.contractor-stat-card > p {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.contractor-stat-card h3 {
+    margin: 5px 0 3px;
+    color: var(--text);
+    font-size: 29px;
+    font-weight: 750;
+    letter-spacing: -0.8px;
+}
+
+.contractor-stat-card > span {
+    color: #98a2b3;
+    font-size: 11px;
+}
+
+.contractor-panel {
+    margin-bottom: 22px;
+    padding: 23px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    box-shadow: var(--shadow);
+}
+
+.contractor-panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.contractor-text-link {
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 650;
+    text-decoration: none;
+}
+.contractor-text-link:hover { text-decoration: underline; }
+
+.contractor-recent-list { display: flex; flex-direction: column; }
+.contractor-recent-item {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-height: 70px;
+    padding: 12px 2px;
+    border-top: 1px solid #edf0f5;
+}
+.contractor-file-icon {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    display: grid;
+    place-items: center;
+    color: #3563e9;
+    background: #edf2ff;
+    border-radius: 10px;
+}
+.contractor-recent-details { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.contractor-recent-details strong { overflow: hidden; color: var(--text); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.contractor-recent-details span { color: var(--muted); font-size: 11px; }
+
+.contractor-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+.contractor-status.valid { color: #16764f; background: #e8f7ef; }
+.contractor-status.expiring-soon { color: #a6630c; background: #fff4df; }
+.contractor-status.expired { color: #b83232; background: #fff0f0; }
+.contractor-status.no-expiry { color: #64748b; background: #f0f3f7; }
+
+.contractor-empty-state,
+.contractor-loading,
+.contractor-inline-error {
+    padding: 28px 14px;
+    color: var(--muted);
+    text-align: center;
+    font-size: 13px;
+}
+.contractor-empty-state h3 { margin-bottom: 5px; color: var(--text); font-size: 14px; }
+.contractor-empty-state p { margin-bottom: 10px; }
+.contractor-inline-error { color: #b83232; }
+
+.contractor-profile-panel { max-width: 900px; }
+.contractor-profile-intro {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding-bottom: 23px;
+    margin-bottom: 23px;
+    border-bottom: 1px solid #edf0f5;
+}
+.contractor-profile-avatar {
+    width: 58px;
+    height: 58px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: var(--primary);
+    border-radius: 16px;
+    font-size: 23px;
+    font-weight: 700;
+}
+.contractor-profile-intro h2 { color: var(--text); font-size: 17px; }
+.contractor-profile-intro p { margin-top: 3px; color: var(--muted); font-size: 12px; }
+.contractor-id-label { display: inline-block; margin-top: 6px; color: #8b95a6; font-size: 11px; }
+
+.contractor-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 19px;
+}
+.contractor-form-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.contractor-form-field label { color: #344054; font-size: 12px; font-weight: 650; }
+.contractor-form-field label span { color: #98a2b3; font-weight: 400; }
+.contractor-form-field input {
+    width: 100%;
+    min-height: 43px;
+    padding: 10px 12px;
+    color: var(--text);
+    background: #fff;
+    border: 1px solid #dfe4ec;
+    border-radius: 8px;
+    outline: none;
+    font-size: 12px;
+    transition: border-color .2s, box-shadow .2s;
+}
+.contractor-form-field input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(53,99,233,.10); }
+.contractor-form-field input::placeholder { color: #aab2bf; }
+.contractor-form-actions,
+.contractor-upload-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 15px;
+    margin-top: 23px;
+    padding-top: 18px;
+    border-top: 1px solid #edf0f5;
+}
+.contractor-form-message { flex: 1; color: #16845a; font-size: 12px; }
+.contractor-form-message.error { color: #c03434; }
+.contractor-form-actions button:disabled,
+.contractor-upload-actions button:disabled { opacity: .65; cursor: wait; }
+
+.contractor-upload-panel { margin-bottom: 22px; }
+.contractor-upload-form .contractor-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.contractor-file-field { grid-column: 1 / -1; }
+.contractor-file-field input { padding: 8px 10px; }
+.contractor-file-field small { color: var(--muted); font-size: 11px; }
+
+.contractor-documents-heading { flex-wrap: wrap; }
+.contractor-search-wrap {
+    position: relative;
+    width: min(260px, 100%);
+}
+.contractor-search-wrap svg {
+    position: absolute;
+    top: 50%; left: 11px;
+    width: 16px; height: 16px;
+    transform: translateY(-50%);
+    fill: none; stroke: #98a2b3; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round;
+}
+.contractor-search-wrap input {
+    width: 100%; min-height: 38px;
+    padding: 8px 11px 8px 34px;
+    border: 1px solid #e0e5ed; border-radius: 8px;
+    outline: none; font-size: 12px;
+}
+.contractor-search-wrap input:focus { border-color: var(--primary); }
+.contractor-table-wrap { width: 100%; overflow-x: auto; }
+.contractor-documents-table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+.contractor-documents-table th {
+    padding: 12px 13px;
+    color: #788397;
+    background: #f8f9fc;
+    border-bottom: 1px solid #e9edf3;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .45px;
+}
+.contractor-documents-table td { padding: 14px 13px; color: #566176; border-bottom: 1px solid #edf0f5; font-size: 12px; }
+.contractor-documents-table tbody tr:last-child td { border-bottom: 0; }
+.contractor-document-name { display: flex; align-items: center; gap: 10px; }
+.contractor-document-name strong { color: var(--text); font-size: 12px; font-weight: 600; }
+.contractor-pdf-mark { display: inline-grid; place-items: center; width: 32px; height: 34px; color: #c34444; background: #fff0f0; border-radius: 6px; font-size: 9px; font-weight: 800; }
+.contractor-download-btn {
+    padding: 7px 11px;
+    color: var(--primary);
+    background: #edf2ff;
+    border: 1px solid #dce6ff;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 650;
+}
+.contractor-download-btn:hover { color: #fff; background: var(--primary); border-color: var(--primary); }
+.contractor-download-btn:disabled { opacity: .6; cursor: wait; }
+.contractor-table-message { padding: 28px !important; color: var(--muted) !important; text-align: center; }
+
+@media (max-width: 1100px) {
+    .contractor-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+    .contractor-page-content { padding: 22px 18px 30px; }
+    .contractor-welcome { align-items: flex-start; flex-direction: column; padding: 21px; }
+    .contractor-panel { padding: 18px; }
+    .contractor-form-grid,
+    .contractor-upload-form .contractor-form-grid { grid-template-columns: 1fr; }
+    .contractor-file-field { grid-column: auto; }
+    .contractor-form-actions,
+    .contractor-upload-actions { align-items: stretch; flex-direction: column; }
+    .contractor-form-actions button,
+    .contractor-upload-actions button { width: 100%; justify-content: center; }
+    .contractor-search-wrap { width: 100%; }
+}
+@media (max-width: 480px) {
+    .contractor-stats-grid { grid-template-columns: 1fr; gap: 12px; }
+    .contractor-stat-card { padding: 17px; }
+    .contractor-recent-item { align-items: flex-start; flex-wrap: wrap; }
+    .contractor-recent-details { min-width: calc(100% - 60px); }
+    .contractor-status { margin-left: 53px; }
+}

@@ -1,13 +1,27 @@
-
 from getpass import getpass
+
+from pydantic import TypeAdapter, EmailStr, ValidationError
+from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+
 from . import models
 from .database import engine
 from .security import hash_password
 
 
+email_validator = TypeAdapter(EmailStr)
+
+
 def create_admin():
     email = input("Admin email: ").strip().lower()
+
+    try:
+        email = str(email_validator.validate_python(email)).lower()
+    except ValidationError:
+        print("Please enter a valid email address.")
+        return
+
     password = getpass("Admin password: ")
     confirm_password = getpass("Confirm password: ")
 
@@ -19,27 +33,31 @@ def create_admin():
         print("Password must be at least 8 characters.")
         return
 
-    with Session(engine) as db:
-        existing_user = db.query(models.User).filter(
-            models.User.email == email
-        ).first()
+    try:
+        with Session(engine) as db:
+            existing_user = db.query(models.User).filter(
+                func.lower(models.User.email) == email
+            ).first()
 
-        if existing_user:
-            print("This email is already registered.")
-            return
+            if existing_user:
+                print("This email is already registered.")
+                return
 
-        admin = models.User(
-            email=email,
-            hashed_password=hash_password(password),
-            role="admin",
-            status="approved",
-            contractor_id=None
-        )
+            admin = models.User(
+                email=email,
+                hashed_password=hash_password(password),
+                role="admin",
+                status="approved",
+                contractor_id=None
+            )
 
-        db.add(admin)
-        db.commit()
+            db.add(admin)
+            db.commit()
 
-        print("Admin account created successfully.")
+            print("Admin account created successfully.")
+
+    except SQLAlchemyError:
+        print("Database error: Admin account could not be created.")
 
 
 if __name__ == "__main__":

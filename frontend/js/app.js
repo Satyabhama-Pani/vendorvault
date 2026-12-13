@@ -1,38 +1,40 @@
 
-const API_BASE_URL = "http://127.0.0.1:8000";
+const APP_API_BASE_URL = "http://127.0.0.1:8000";
 
-// Load dashboard statistics
-async function loadDashboardStats() {
-    try {
-        const response = await fetch(`${API_BASE_URL}/dashboard/stats`);
+// Admin session validation
+function getAuthHeaders() {
+    const token = sessionStorage.getItem("access_token");
+    const role = sessionStorage.getItem("user_role");
 
-        if (!response.ok) {
-            throw new Error("Failed to fetch dashboard statistics");
-        }
-
-        const data = await response.json();
-
-        document.getElementById("total-contractors").textContent =
-            data.total_contractors;
-
-        document.getElementById("total-documents").textContent =
-            data.total_documents;
-
-        document.getElementById("expiring-documents").textContent =
-            data.expiring_soon;
-
-        document.getElementById("valid-documents").textContent =
-            data.valid_documents;
-
-    } catch (error) {
-        console.error("Dashboard statistics error:", error);
+    if (!token || role !== "admin") {
+        sessionStorage.removeItem("access_token");
+        sessionStorage.removeItem("user_role");
+        window.location.replace("login.html");
+        return null;
     }
+
+    return {
+        Authorization: `Bearer ${token}`
+    };
+}
+
+
+// Handle expired or invalid sessions
+function handleAdminSessionError(status) {
+    if (status === 401 || status === 403) {
+        sessionStorage.removeItem("access_token");
+        sessionStorage.removeItem("user_role");
+        window.location.replace("login.html");
+        return true;
+    }
+
+    return false;
 }
 
 
 // Safely display API text
 function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, character => ({
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
         "&": "&amp;",
         "<": "&lt;",
         ">": "&gt;",
@@ -42,21 +44,76 @@ function escapeHTML(value) {
 }
 
 
-// Load recent contractors
+// Load dashboard statistics
+async function loadDashboardStats() {
+    try {
+        const headers = getAuthHeaders();
+        if (!headers) return;
 
+        const response = await fetch(
+            `${APP_API_BASE_URL}/dashboard/stats`,
+            { headers }
+        );
+
+        if (handleAdminSessionError(response.status)) return;
+
+        if (!response.ok) {
+            throw new Error(
+                `Failed to fetch dashboard statistics: ${response.status}`
+            );
+        }
+
+        const data = await response.json();
+
+        const elements = {
+            "total-contractors": data.total_contractors,
+            "total-documents": data.total_documents,
+            "expiring-documents": data.expiring_soon,
+            "valid-documents": data.valid_documents
+        };
+
+        Object.entries(elements).forEach(([id, value]) => {
+            const element = document.getElementById(id);
+
+            if (element) {
+                element.textContent = value ?? 0;
+            }
+        });
+
+    } catch (error) {
+        console.error("Dashboard statistics error:", error);
+    }
+}
+
+
+// Load recent contractors
 async function loadRecentContractors() {
     const container = document.getElementById("recent-contractors");
 
+    if (!container) return;
+
     try {
+        const headers = getAuthHeaders();
+        if (!headers) return;
+
         const response = await fetch(
-            `${API_BASE_URL}/dashboard/recent-contractors`
+            `${APP_API_BASE_URL}/dashboard/recent-contractors`,
+            { headers }
         );
 
+        if (handleAdminSessionError(response.status)) return;
+
         if (!response.ok) {
-            throw new Error("Failed to fetch recent contractors");
+            throw new Error(
+                `Failed to fetch recent contractors: ${response.status}`
+            );
         }
 
         const contractors = await response.json();
+
+        if (!Array.isArray(contractors)) {
+            throw new Error("Invalid contractors response.");
+        }
 
         if (contractors.length === 0) {
             container.innerHTML = `
@@ -68,13 +125,14 @@ async function loadRecentContractors() {
             return;
         }
 
-        // Remove empty-state styling when contractors exist
         container.classList.remove("empty-state");
 
         container.innerHTML = contractors.map(contractor => `
             <div class="contractor-item">
                 <div class="contractor-avatar">
-                    ${escapeHTML(contractor.name.charAt(0).toUpperCase())}
+                    ${escapeHTML(
+                        contractor.name?.charAt(0)?.toUpperCase() || "?"
+                    )}
                 </div>
 
                 <div class="contractor-details">
@@ -83,33 +141,46 @@ async function loadRecentContractors() {
                 </div>
 
                 <span class="contractor-service">
-                    ${escapeHTML(contractor.service_type)}
+                    ${escapeHTML(contractor.service_type || "Not specified")}
                 </span>
             </div>
         `).join("");
 
     } catch (error) {
         console.error("Recent contractors error:", error);
-        container.innerHTML = "<p>Unable to load contractors.</p>";
+        container.textContent = "Unable to load contractors.";
     }
 }
 
 
 // Load recent documents
-
 async function loadRecentDocuments() {
     const container = document.getElementById("recent-documents");
 
+    if (!container) return;
+
     try {
+        const headers = getAuthHeaders();
+        if (!headers) return;
+
         const response = await fetch(
-            `${API_BASE_URL}/dashboard/recent-documents`
+            `${APP_API_BASE_URL}/dashboard/recent-documents`,
+            { headers }
         );
 
+        if (handleAdminSessionError(response.status)) return;
+
         if (!response.ok) {
-            throw new Error("Failed to fetch recent documents");
+            throw new Error(
+                `Failed to fetch recent documents: ${response.status}`
+            );
         }
 
         const documents = await response.json();
+
+        if (!Array.isArray(documents)) {
+            throw new Error("Invalid documents response.");
+        }
 
         if (documents.length === 0) {
             container.innerHTML = `
@@ -121,7 +192,6 @@ async function loadRecentDocuments() {
             return;
         }
 
-        // Remove empty-state styling when documents exist
         container.classList.remove("empty-state");
 
         container.innerHTML = documents.map(document => `
@@ -140,13 +210,15 @@ async function loadRecentDocuments() {
 
     } catch (error) {
         console.error("Recent documents error:", error);
-        container.innerHTML = "<p>Unable to load documents.</p>";
+        container.textContent = "Unable to load documents.";
     }
 }
 
 
 // Initialize dashboard
 document.addEventListener("DOMContentLoaded", () => {
+    if (!getAuthHeaders()) return;
+
     loadDashboardStats();
     loadRecentContractors();
     loadRecentDocuments();

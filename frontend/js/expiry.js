@@ -1,102 +1,230 @@
 
-const API_BASE_URL = "http://127.0.0.1:8000";
+(function () {
+    "use strict";
 
-const tableBody = document.getElementById("expiry-table-body");
+    const API_BASE_URL = "http://127.0.0.1:8000";
 
-function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, function (char) {
-        return {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;"
-        }[char];
-    });
-}
+    // =========================================
+    // DOM ELEMENTS
+    // =========================================
 
-function formatDate(date) {
-    if (!date) return "—";
+    const tableBody = document.getElementById("expiry-table-body");
 
-    return new Date(date + "T00:00:00").toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric"
-    });
-}
+    const expiryTotal = document.getElementById("expiry-total");
+    const expiryValid = document.getElementById("expiry-valid");
+    const expirySoon = document.getElementById("expiry-soon");
+    const expiryExpired = document.getElementById("expiry-expired");
 
-async function loadExpiryRecords() {
+    const expiryModal = document.getElementById("expiry-modal");
+    const expiryForm = document.getElementById("expiry-form");
+    const newExpiryInput = document.getElementById("new-expiry-date");
 
-    try {
-        const response = await fetch(
-            `${API_BASE_URL}/documents/expiry-status`
-        );
+    const closeExpiryBtn = document.getElementById("close-expiry-modal");
+    const cancelExpiryBtn = document.getElementById("cancel-expiry-update");
+    const saveExpiryBtn = document.getElementById("save-expiry-btn");
 
-        if (!response.ok) {
-            throw new Error("Could not load expiry records.");
+    let selectedDocumentId = null;
+    let isUpdating = false;
+
+    // =========================================
+    // NOTIFICATION
+    // =========================================
+
+    function notify(message, type = "success") {
+        if (typeof window.showToast === "function") {
+            window.showToast(message, type);
+        } else {
+            alert(message);
+        }
+    }
+
+    // =========================================
+    // AUTHENTICATION
+    // =========================================
+
+    function getAuthHeaders() {
+        const token = sessionStorage.getItem("access_token");
+        const role = sessionStorage.getItem("user_role");
+
+        if (!token || role !== "admin") {
+            sessionStorage.removeItem("access_token");
+            sessionStorage.removeItem("user_role");
+            window.location.replace("login.html");
+            return null;
         }
 
-        const data = await response.json();
+        return {
+            Authorization: `Bearer ${token}`
+        };
+    }
 
-        const expired = (data.expired || []).map(doc => ({
-            ...doc,
-            status: "Expired"
-        }));
+    async function handleUnauthorized(response) {
+        if (response.status === 401) {
+            sessionStorage.removeItem("access_token");
+            sessionStorage.removeItem("user_role");
+            window.location.replace("login.html");
+            return true;
+        }
 
-        const expiringSoon = (data.expiring_soon || []).map(doc => ({
-            ...doc,
-            status: "Expiring Soon"
-        }));
+        return false;
+    }
 
-        const valid = (data.valid || []).map(doc => ({
-            ...doc,
-            status: "Valid"
-        }));
+    // =========================================
+    // API RESPONSE
+    // =========================================
 
-        const records = [...expired, ...expiringSoon, ...valid];
+    async function readResponse(response) {
+        const text = await response.text();
 
-        document.getElementById("expiry-total").textContent =
-            records.length;
+        if (!text) return {};
 
-        document.getElementById("expiry-valid").textContent =
-            valid.length;
+        try {
+            return JSON.parse(text);
+        } catch {
+            return {};
+        }
+    }
 
-        document.getElementById("expiry-soon").textContent =
-            expiringSoon.length;
+    // =========================================
+    // HTML ESCAPING
+    // =========================================
 
-        document.getElementById("expiry-expired").textContent =
-            expired.length;
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, character => {
+            return {
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            }[character];
+        });
+    }
 
-        displayExpiryRecords(records);
+    // =========================================
+    // DATE FORMATTING
+    // =========================================
 
-    } catch (error) {
+    function formatDate(date) {
+        if (!date) return "—";
+
+        const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+        if (!datePattern.test(date)) {
+            return "Invalid date";
+        }
+
+        const parsedDate = new Date(`${date}T00:00:00`);
+
+        if (Number.isNaN(parsedDate.getTime())) {
+            return "Invalid date";
+        }
+
+        return parsedDate.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+        });
+    }
+
+    // =========================================
+    // LOAD EXPIRY RECORDS
+    // =========================================
+
+    async function loadExpiryRecords() {
+        const headers = getAuthHeaders();
+        if (!headers) return;
+
         tableBody.innerHTML = `
             <tr>
                 <td colspan="6" class="table-message">
-                    ${escapeHTML(error.message)}
+                    Loading expiry records...
                 </td>
             </tr>
         `;
+
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/documents/expiry-status`,
+                {
+                    method: "GET",
+                    headers
+                }
+            );
+
+            if (await handleUnauthorized(response)) return;
+
+            const data = await readResponse(response);
+
+            if (!response.ok) {
+                throw new Error(
+                    data.detail || "Could not load expiry records."
+                );
+            }
+
+            if (
+                !data ||
+                !Array.isArray(data.expired) ||
+                !Array.isArray(data.expiring_soon) ||
+                !Array.isArray(data.valid)
+            ) {
+                throw new Error("Invalid expiry data received from server.");
+            }
+
+            const expired = data.expired.map(doc => ({
+                ...doc,
+                status: "Expired"
+            }));
+
+            const expiringSoon = data.expiring_soon.map(doc => ({
+                ...doc,
+                status: "Expiring Soon"
+            }));
+
+            const valid = data.valid.map(doc => ({
+                ...doc,
+                status: "Valid"
+            }));
+
+            const records = [...expired, ...expiringSoon, ...valid];
+
+            expiryTotal.textContent = records.length;
+            expiryValid.textContent = valid.length;
+            expirySoon.textContent = expiringSoon.length;
+            expiryExpired.textContent = expired.length;
+
+            displayExpiryRecords(records);
+
+        } catch (error) {
+            console.error("Expiry loading error:", error);
+
+            tableBody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="table-message">
+                        ${escapeHTML(error.message)}
+                    </td>
+                </tr>
+            `;
+        }
     }
-}
 
+    // =========================================
+    // DISPLAY EXPIRY RECORDS
+    // =========================================
 
-function displayExpiryRecords(records) {
+    function displayExpiryRecords(records) {
+        if (records.length === 0) {
+            tableBody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="table-message">
+                        No expiry records found.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
 
-    if (records.length === 0) {
-        tableBody.innerHTML = `
-            <tr>
-                <td colspan="6" class="table-message">
-                    No expiry records found.
-                </td>
-            </tr>
-        `;
-        return;
-    }
-
-    tableBody.innerHTML = records.map(doc => {
-
-        return `
+        tableBody.innerHTML = records.map(doc => `
             <tr>
                 <td>
                     <strong>${escapeHTML(doc.document_name)}</strong>
@@ -116,6 +244,7 @@ function displayExpiryRecords(records) {
 
                 <td>
                     <button
+                        type="button"
                         class="action-btn edit-expiry-btn"
                         data-id="${escapeHTML(doc.id)}"
                         data-expiry="${escapeHTML(doc.expiry_date || "")}">
@@ -123,137 +252,187 @@ function displayExpiryRecords(records) {
                     </button>
                 </td>
             </tr>
-        `;
-
-    }).join("");
-}
-
-
-const expiryModal = document.getElementById("expiry-modal");
-const expiryForm = document.getElementById("expiry-form");
-const newExpiryInput = document.getElementById("new-expiry-date");
-
-const closeExpiryBtn = document.getElementById("close-expiry-modal");
-const cancelExpiryBtn = document.getElementById("cancel-expiry-update");
-
-const saveExpiryBtn = document.getElementById("save-expiry-btn");
-
-let selectedDocumentId = null;
-
-
-// Open expiry modal
-tableBody.addEventListener("click", function (event) {
-
-    const updateBtn = event.target.closest(".edit-expiry-btn");
-
-    if (!updateBtn) return;
-
-    selectedDocumentId = updateBtn.dataset.id;
-
-    newExpiryInput.value = updateBtn.dataset.expiry || "";
-
-    expiryModal.classList.add("active");
-    expiryModal.setAttribute("aria-hidden", "false");
-
-    document.body.style.overflow = "hidden";
-});
-
-
-// Close expiry modal
-function closeExpiryModal() {
-
-    expiryModal.classList.remove("active");
-    expiryModal.setAttribute("aria-hidden", "true");
-
-    document.body.style.overflow = "";
-
-    expiryForm.reset();
-    selectedDocumentId = null;
-}
-
-
-closeExpiryBtn.addEventListener("click", closeExpiryModal);
-
-cancelExpiryBtn.addEventListener("click", closeExpiryModal);
-
-
-// Close on outside click
-expiryModal.addEventListener("click", function (event) {
-
-    if (event.target === expiryModal) {
-        closeExpiryModal();
-    }
-});
-
-
-// Close on Escape key
-document.addEventListener("keydown", function (event) {
-
-    if (event.key === "Escape" && expiryModal.classList.contains("active")) {
-        closeExpiryModal();
-    }
-});
-
-
-// Submit expiry update
-expiryForm.addEventListener("submit", async function (event) {
-
-    event.preventDefault();
-
-    if (!selectedDocumentId) return;
-
-    const expiryDate = newExpiryInput.value;
-
-    if (!expiryDate) {
-        showToast("Please select an expiry date.", "error");
-        return;
+        `).join("");
     }
 
-    saveExpiryBtn.disabled = true;
-    saveExpiryBtn.textContent = "Updating...";
+    // =========================================
+    // OPEN MODAL
+    // =========================================
 
-    try {
+    function openExpiryModal(documentId, expiryDate) {
+        selectedDocumentId = documentId;
 
-        await updateDocumentExpiry(selectedDocumentId, expiryDate);
+        newExpiryInput.value = expiryDate || "";
 
-    } finally {
+        expiryModal.classList.add("active");
+        expiryModal.setAttribute("aria-hidden", "false");
 
-        saveExpiryBtn.disabled = false;
-        saveExpiryBtn.textContent = "Update Date";
+        document.body.style.overflow = "hidden";
+
+        newExpiryInput.focus();
     }
-});
 
+    // =========================================
+    // CLOSE MODAL
+    // =========================================
 
+    function closeExpiryModal() {
+        if (isUpdating) return;
 
-async function updateDocumentExpiry(documentId, expiryDate) {
+        expiryModal.classList.remove("active");
+        expiryModal.setAttribute("aria-hidden", "true");
 
-    try {
+        document.body.style.overflow = "";
+
+        expiryForm.reset();
+        selectedDocumentId = null;
+    }
+
+    // =========================================
+    // TABLE CLICK EVENTS
+    // =========================================
+
+    tableBody.addEventListener("click", function (event) {
+        const target = event.target;
+
+        if (!(target instanceof Element)) return;
+
+        const updateButton = target.closest(".edit-expiry-btn");
+
+        if (!updateButton) return;
+
+        const documentId = Number(updateButton.dataset.id);
+
+        if (!Number.isSafeInteger(documentId) || documentId <= 0) {
+            notify("Invalid document ID.", "error");
+            return;
+        }
+
+        openExpiryModal(
+            documentId,
+            updateButton.dataset.expiry
+        );
+    });
+
+    // =========================================
+    // MODAL EVENTS
+    // =========================================
+
+    closeExpiryBtn.addEventListener("click", closeExpiryModal);
+    cancelExpiryBtn.addEventListener("click", closeExpiryModal);
+
+    expiryModal.addEventListener("click", function (event) {
+        if (event.target === expiryModal) {
+            closeExpiryModal();
+        }
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (
+            event.key === "Escape" &&
+            expiryModal.classList.contains("active")
+        ) {
+            closeExpiryModal();
+        }
+    });
+
+    // =========================================
+    // UPDATE EXPIRY DATE
+    // =========================================
+
+    async function updateDocumentExpiry(documentId, expiryDate) {
+        const headers = getAuthHeaders();
+        if (!headers) return;
 
         const response = await fetch(
             `${API_BASE_URL}/documents/${documentId}/expiry?expiry_date=${encodeURIComponent(expiryDate)}`,
             {
-                method: "PATCH"
+                method: "PATCH",
+                headers
             }
         );
 
-        const result = await response.json();
+        if (await handleUnauthorized(response)) return;
+
+        const result = await readResponse(response);
 
         if (!response.ok) {
-            throw new Error(result.detail || "Could not update expiry date.");
+            throw new Error(
+                result.detail || "Could not update expiry date."
+            );
         }
 
-        closeExpiryModal();
+        closeExpiryModalAfterSuccess();
 
-        showToast("Expiry date updated successfully!");
+        notify("Expiry date updated successfully!");
 
         await loadExpiryRecords();
-
-    } catch (error) {
-
-        showToast(error.message, "error");
     }
-}
 
+    function closeExpiryModalAfterSuccess() {
+        expiryModal.classList.remove("active");
+        expiryModal.setAttribute("aria-hidden", "true");
 
+        document.body.style.overflow = "";
 
-document.addEventListener("DOMContentLoaded", loadExpiryRecords);
+        expiryForm.reset();
+        selectedDocumentId = null;
+    }
+
+    // =========================================
+    // FORM SUBMISSION
+    // =========================================
+
+    expiryForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+
+        if (isUpdating || !selectedDocumentId) return;
+
+        const expiryDate = newExpiryInput.value;
+
+        if (!expiryDate) {
+            notify("Please select an expiry date.", "error");
+            return;
+        }
+
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) {
+            notify("Invalid expiry date.", "error");
+            return;
+        }
+
+        isUpdating = true;
+
+        saveExpiryBtn.disabled = true;
+        saveExpiryBtn.textContent = "Updating...";
+
+        closeExpiryBtn.disabled = true;
+        cancelExpiryBtn.disabled = true;
+
+        try {
+            await updateDocumentExpiry(
+                selectedDocumentId,
+                expiryDate
+            );
+
+        } catch (error) {
+            console.error("Expiry update error:", error);
+            notify(error.message, "error");
+
+        } finally {
+            isUpdating = false;
+
+            saveExpiryBtn.disabled = false;
+            saveExpiryBtn.textContent = "Update Date";
+
+            closeExpiryBtn.disabled = false;
+            cancelExpiryBtn.disabled = false;
+        }
+    });
+
+    // =========================================
+    // INITIALIZATION
+    // =========================================
+
+    loadExpiryRecords();
+
+})();

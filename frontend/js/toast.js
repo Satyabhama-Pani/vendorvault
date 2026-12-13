@@ -1,75 +1,133 @@
-function showToast(message, type = "success") {
 
-    let container = document.getElementById("toast-container");
+(function () {
+    "use strict";
 
-    if (!container) {
-        container = document.createElement("div");
-        container.id = "toast-container";
-        document.body.appendChild(container);
-    }
+    function showToast(message, type = "success") {
+        let container = document.getElementById("toast-container");
 
-    const toast = document.createElement("div");
+        if (!container) {
+            container = document.createElement("div");
+            container.id = "toast-container";
+            container.setAttribute("aria-live", "polite");
+            container.setAttribute("aria-atomic", "false");
+            document.body.appendChild(container);
+        }
 
-    toast.className = `toast toast-${type}`;
-    toast.textContent = message;
+        const allowedTypes = ["success", "error", "warning", "info"];
+        const safeType = allowedTypes.includes(type) ? type : "success";
 
-    container.appendChild(toast);
+        const toast = document.createElement("div");
+        toast.className = `toast toast-${safeType}`;
+        toast.setAttribute("role", "status");
+        toast.textContent = String(message ?? "");
 
-    setTimeout(() => {
-        toast.classList.add("toast-hide");
+        container.appendChild(toast);
 
         setTimeout(() => {
-            toast.remove();
-        }, 300);
+            toast.classList.add("toast-hide");
 
-    }, 3000);
-}
+            setTimeout(() => {
+                toast.remove();
 
-function showConfirm(message) {
+                if (container.children.length === 0) {
+                    container.remove();
+                }
+            }, 300);
 
-    return new Promise((resolve) => {
+        }, 3000);
+    }
 
-        const overlay = document.createElement("div");
-        overlay.className = "confirm-overlay";
+    function showConfirm(message) {
+        return new Promise((resolve) => {
+            const previousActiveElement = document.activeElement;
+            const previousOverflow = document.body.style.overflow;
 
-        overlay.innerHTML = `
-            <div class="confirm-modal">
-                <h3>Confirm Deletion</h3>
-                <p class="confirm-message"></p>
+            const overlay = document.createElement("div");
+            overlay.className = "confirm-overlay";
+            overlay.setAttribute("role", "presentation");
 
-                <div class="confirm-actions">
-                    <button class="confirm-cancel">Cancel</button>
-                    <button class="confirm-delete">Delete</button>
+            overlay.innerHTML = `
+                <div class="confirm-modal"
+                     role="dialog"
+                     aria-modal="true"
+                     aria-labelledby="confirm-title"
+                     aria-describedby="confirm-message">
+
+                    <h3 id="confirm-title">Confirm Deletion</h3>
+
+                    <p class="confirm-message"></p>
+
+                    <div class="confirm-actions">
+                        <button type="button" class="confirm-cancel">
+                            Cancel
+                        </button>
+
+                        <button type="button" class="confirm-delete">
+                            Delete
+                        </button>
+                    </div>
                 </div>
-            </div>
-        `;
+            `;
 
-        overlay.querySelector(".confirm-message").textContent = message;
+            overlay.querySelector(".confirm-message").textContent =
+                String(message ?? "");
 
-        document.body.appendChild(overlay);
-        document.body.style.overflow = "hidden";
+            const cancelButton = overlay.querySelector(".confirm-cancel");
+            const deleteButton = overlay.querySelector(".confirm-delete");
 
-        const close = (result) => {
-            overlay.remove();
-            document.body.style.overflow = "";
-            resolve(result);
-        };
+            document.body.appendChild(overlay);
+            document.body.style.overflow = "hidden";
 
-        overlay.querySelector(".confirm-cancel")
-            .addEventListener("click", () => close(false));
+            let isClosed = false;
 
-        overlay.querySelector(".confirm-delete")
-            .addEventListener("click", () => close(true));
+            function close(result) {
+                if (isClosed) return;
 
-        overlay.addEventListener("click", (event) => {
-            if (event.target === overlay) close(false);
-        });
+                isClosed = true;
 
-        document.addEventListener("keydown", function handleEscape(event) {
-            if (event.key === "Escape" && document.body.contains(overlay)) {
                 document.removeEventListener("keydown", handleEscape);
-                close(false);
+
+                overlay.remove();
+                document.body.style.overflow = previousOverflow;
+
+                if (
+                    previousActiveElement instanceof HTMLElement &&
+                    previousActiveElement.isConnected
+                ) {
+                    previousActiveElement.focus();
+                }
+
+                resolve(result);
             }
+
+            function handleEscape(event) {
+                if (event.key === "Escape") {
+                    close(false);
+                }
+            }
+
+            cancelButton.addEventListener("click", () => {
+                close(false);
+            });
+
+            deleteButton.addEventListener("click", () => {
+                close(true);
+            });
+
+            overlay.addEventListener("click", (event) => {
+                if (event.target === overlay) {
+                    close(false);
+                }
+            });
+
+            document.addEventListener("keydown", handleEscape);
+
+            cancelButton.focus();
         });
-    });
-}
+    }
+
+    // Make functions available to other JavaScript files.
+    window.showToast = showToast;
+    window.showConfirm = showConfirm;
+
+})();
