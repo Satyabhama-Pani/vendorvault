@@ -199,6 +199,137 @@ app = FastAPI(
     version="0.3.0",
 )
 
+@app.post("/notifications/generate-reminders")
+def generate_expiry_reminders(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_admin),
+):
+    today = date.today()
+    reminder_days = [30, 15, 7, 1, 0]
+
+    documents = db.query(models.Document).filter(
+        models.Document.expiry_date.isnot(None)
+    ).all()
+
+    admins = db.query(models.User).filter(
+        models.User.role == "admin"
+    ).all()
+
+    created_count = 0
+
+    for document in documents:
+        days_left = (document.expiry_date - today).days
+
+        if days_left not in reminder_days:
+            continue
+
+        contractor_user = db.query(models.User).filter(
+            models.User.contractor_id == document.contractor_id,
+            models.User.role == "contractor",
+        ).first()
+
+        recipients = []
+
+        if contractor_user:
+            recipients.append(contractor_user)
+
+        recipients.extend(admins)
+
+        for recipient in recipients:
+
+            existing = db.query(models.Notification).filter(
+                models.Notification.user_id == recipient.id,
+                models.Notification.document_id == document.id,
+                models.Notification.reminder_days == days_left,
+            ).first()
+
+            if existing:
+                continue
+
+            if days_left == 0:
+                title = "Document expires today"
+                message = (
+                    f"{document.document_name} expires today."
+                )
+            else:
+                title = f"Document expires in {days_left} days"
+                message = (
+                    f"{document.document_name} will expire "
+                    f"in {days_left} days."
+                )
+
+            notification = models.Notification(
+                user_id=recipient.id,
+                document_id=document.id,
+                reminder_days=days_left,
+                title=title,
+                message=message,
+            )
+
+            db.add(notification)
+            created_count += 1
+
+    db.commit()
+
+    return {
+        "message": "Expiry reminders generated successfully",
+        "created_count": created_count,
+    }
+
+
+@app.get("/notifications")
+def get_notifications(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    notifications = (
+        db.query(models.Notification)
+        .filter(
+            models.Notification.user_id == current_user.id
+        )
+        .order_by(models.Notification.created_at.desc())
+        .all()
+    )
+
+    return [
+        {
+            "id": n.id,
+            "document_id": n.document_id,
+            "title": n.title,
+            "message": n.message,
+            "reminder_days": n.reminder_days,
+            "is_read": n.is_read,
+            "created_at": n.created_at,
+        }
+        for n in notifications
+    ]
+
+
+@app.patch("/notifications/{notification_id}/read")
+def mark_notification_read(
+    notification_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    notification = db.query(models.Notification).filter(
+        models.Notification.id == notification_id,
+        models.Notification.user_id == current_user.id,
+    ).first()
+
+    if not notification:
+        raise HTTPException(
+            status_code=404,
+            detail="Notification not found",
+        )
+
+    notification.is_read = True
+    db.commit()
+
+    return {
+        "message": "Notification marked as read"
+    }
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[

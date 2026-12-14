@@ -1,4 +1,4 @@
-
+from datetime import datetime
 from sqlalchemy import (
     Column,
     Integer,
@@ -8,7 +8,10 @@ from sqlalchemy import (
     CheckConstraint,
     Index,
     and_,
-    func
+    func,
+    Boolean,
+    DateTime,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
 
@@ -132,4 +135,47 @@ class User(Base):
         "Contractor",
         back_populates="user",
         uselist=False
+    )
+
+class Notification(Base):
+
+    __tablename__ = "notifications"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "document_id",
+            "reminder_days",
+            name="uq_notification_user_document_stage",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id"),
+        nullable=False,
+    )
+
+    document_id = Column(
+        Integer,
+        ForeignKey("documents.id"),
+        nullable=False,
+    )
+
+    reminder_days = Column(Integer, nullable=False)
+
+    title = Column(String(150), nullable=False)
+
+    message = Column(String(500), nullable=False)
+
+    is_read = Column(Boolean, nullable=False, default=False)
+
+    email_sent = Column(Boolean, nullable=False, default=False)
+
+    created_at = Column(
+        DateTime,
+        nullable=False,
+        default=datetime.utcnow,
     )
