@@ -56,6 +56,10 @@ Index(
         Contractor.email.is_not(None),
         func.trim(Contractor.email) != "",
     ),
+    postgresql_where=and_(
+        Contractor.email.is_not(None),
+        func.trim(Contractor.email) != "",
+    ),
 )
 
 class Document(Base):
