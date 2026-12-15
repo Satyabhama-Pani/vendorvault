@@ -28,7 +28,7 @@ from sqlalchemy.exc import IntegrityError
 from pypdf import PdfReader
 
 from . import models, schemas
-from .database import engine, get_db
+from .database import get_db
 from .security import (
     hash_password,
     verify_password,
@@ -191,7 +191,6 @@ def get_current_contractor(
 # DATABASE AND APPLICATION
 # --------------------------------------------------
 
-models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="VendorVault",
