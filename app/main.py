@@ -1,4 +1,8 @@
 
+import os
+
+from supabase import create_client
+from fastapi.responses import Response
 import logging
 import time
 from collections import defaultdict
@@ -18,7 +22,7 @@ from fastapi import (
     Request,
 )
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from fastapi.responses import FileResponse
+# from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from sqlalchemy import func, case, or_
@@ -49,6 +53,19 @@ security_scheme = HTTPBearer(auto_error=False)
 BASE_DIR = Path(__file__).resolve().parent.parent
 UPLOAD_DIR = BASE_DIR / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+# Supabase Storage
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
+
+if not SUPABASE_URL or not SUPABASE_SECRET_KEY:
+    raise RuntimeError("Supabase Storage configuration is missing")
+
+supabase = create_client(
+    SUPABASE_URL,
+    SUPABASE_SECRET_KEY,
+)
+
+STORAGE_BUCKET = "uploads"
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
 MAX_LOGIN_ATTEMPTS = 5
@@ -1154,21 +1171,29 @@ def upload_document(
         raise
     except Exception:
         raise HTTPException(
-            status_code=400,
-            detail="Corrupted or invalid PDF file",
-        )
-
+        status_code=400,
+        detail="Corrupted or invalid PDF file",
+    )
     unique_filename = f"{uuid4().hex}.pdf"
-    file_path = UPLOAD_DIR / unique_filename
+    storage_uploaded = False
 
     try:
-        file_path.write_bytes(file_content)
+        # Upload PDF to private Supabase Storage.
+        supabase.storage.from_(STORAGE_BUCKET).upload(
+            path=unique_filename,
+            file=file_content,
+            file_options={
+                "content-type": "application/pdf",
+                "upsert": "false",
+            },
+        )
+        storage_uploaded = True
 
         new_document = models.Document(
             contractor_id=contractor_id,
             document_name=document_name,
             file_name=unique_filename,
-            file_path=str(file_path.resolve()),
+            file_path=unique_filename,
             upload_date=date.today(),
             expiry_date=expiry_date,
         )
@@ -1180,10 +1205,16 @@ def upload_document(
     except Exception:
         db.rollback()
 
-        try:
-            file_path.unlink(missing_ok=True)
-        except OSError:
-            logger.exception("Could not remove incomplete uploaded file")
+        # Remove Storage object if database save fails.
+        if storage_uploaded:
+            try:
+                supabase.storage.from_(STORAGE_BUCKET).remove(
+                    [unique_filename]
+                )
+            except Exception:
+                logger.exception(
+                    "Could not remove incomplete Storage upload"
+                )
 
         logger.exception("Document upload failed")
 
@@ -1269,24 +1300,34 @@ def download_document(
             detail="Access denied",
         )
 
-    file_path = resolve_upload_path(document.file_path)
-
-    if not file_path.is_file():
-        raise HTTPException(
-            status_code=404,
-            detail="File not found on server",
+    try:
+        file_content = supabase.storage.from_(STORAGE_BUCKET).download(
+            document.file_path
         )
 
-    return FileResponse(
-        path=file_path,
-        media_type="application/pdf",
-        filename=document.file_name,
-    )
+        return Response(
+            content=file_content,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="{document.file_name}"'
+                )
+            },
+        )
+
+    except Exception:
+        logger.exception("Document download from Supabase failed")
+
+        raise HTTPException(
+            status_code=404,
+            detail="File not found in Storage",
+        )
 
 
 # --------------------------------------------------
 # DELETE DOCUMENT
 # --------------------------------------------------
+
 
 @app.delete("/documents/{document_id}")
 def delete_document(
@@ -1304,33 +1345,39 @@ def delete_document(
             detail="Document not found",
         )
 
-    file_path = resolve_upload_path(document.file_path)
+    storage_path = document.file_path
 
+    # First delete the database record.
     try:
-        # First commit the database deletion.
         db.delete(document)
         db.commit()
 
     except Exception:
         db.rollback()
         logger.exception("Document database deletion failed")
+
         raise HTTPException(
             status_code=500,
-            detail="Could not delete document",
+            detail="Could not delete document record",
         )
 
-    # Then remove the physical file.
+    # Then remove the file from Supabase Storage.
     try:
-        file_path.unlink(missing_ok=True)
-    except OSError:
-        # Database deletion has succeeded. Log orphaned file for cleanup.
-        logger.exception(
-            "Document record deleted, but physical file cleanup failed: %s",
-            file_path,
+        supabase.storage.from_(STORAGE_BUCKET).remove(
+            [storage_path]
         )
+
+    except Exception:
+        logger.exception(
+            "Document record deleted, but Storage cleanup failed: %s",
+            storage_path,
+        )
+
+        return {
+            "message": "Document record deleted; Storage cleanup pending"
+        }
 
     return {"message": "Document deleted successfully"}
-
 
 # --------------------------------------------------
 # UPDATE DOCUMENT EXPIRY
