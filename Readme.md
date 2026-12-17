@@ -306,6 +306,7 @@ http://127.0.0.1:8000/docs
 - Improve backup and recovery procedures.
 
 ## 👨‍💻 12. Developer
+**Name:** Satyabhama Pani
 
 **GitHub:** [Satyabhama-Pani](https://github.com/Satyabhama-Pani)
 
