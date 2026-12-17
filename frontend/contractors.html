@@ -119,23 +119,63 @@
 
 
             <!-- Page Content -->
-            <section class="content-section">
+            <section class="content-section"> 
+<!-- Pending Contractor Approvals -->
+<div class="content-section">
 
-                <div class="section-header">
+    <div class="section-header">
+        <div>
+            <h2>Pending Approvals</h2>
+            <p>Review and approve new contractor registrations.</p>
+        </div>
 
-                    <div>
-                        <h2>All Contractors</h2>
-                        <p>View and manage your registered contractors.</p>
-                    </div>
+        <span id="pending-contractors-count">
+            Loading requests...
+        </span>
+    </div>
 
-                    <button class="primary-btn" id="add-contractor-btn">
-                        + Add Contractor
-                    </button>
+    <div class="table-container">
 
-                </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Contractor</th>
+                    <th>Company</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Service Type</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
 
+            <tbody id="pending-contractors-table-body">
+                <tr>
+                    <td colspan="6" class="table-message">
+                        Loading pending requests...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
 
-                <!-- Search -->
+    </div>
+
+</div>
+
+<!-- All Contractors -->
+<div class="section-header">
+
+    <div>
+        <h2>All Contractors</h2>
+        <p>View and manage your registered contractors.</p>
+    </div>
+
+    <button class="primary-btn" id="add-contractor-btn">
+        + Add Contractor
+    </button>
+
+</div>
+
+<!-- Search -->
                 
 <div class="table-toolbar">
 

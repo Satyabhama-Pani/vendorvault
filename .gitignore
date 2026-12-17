@@ -1,15 +1,30 @@
+
 # Virtual environment
 .venv/
+venv/
+env/
 
 # Python cache
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
 
 # Database
 *.db
+*.sqlite
+*.sqlite3
 
 # Uploaded documents
 uploads/
 
-# Environment variables
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

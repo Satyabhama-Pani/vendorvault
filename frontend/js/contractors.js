@@ -8,10 +8,17 @@
     // DOM ELEMENTS
     // =========================================
 
-    const tableBody = document.getElementById("contractors-table-body");
-    const searchInput = document.getElementById("contractor-search");
-    const contractorCount = document.getElementById("contractor-count");
+const tableBody = document.getElementById("contractors-table-body");
+const searchInput = document.getElementById("contractor-search");
+const contractorCount = document.getElementById("contractor-count");
 
+// Pending contractor approvals
+const pendingTableBody = document.getElementById(
+    "pending-contractors-table-body"
+);
+const pendingContractorCount = document.getElementById(
+    "pending-contractors-count"
+);
     const addContractorBtn = document.getElementById("add-contractor-btn");
     const contractorModal = document.getElementById("contractor-modal");
     const closeModalBtn = document.getElementById("close-modal-btn");
@@ -43,14 +50,13 @@
         }
     }
 
-    async function confirmAction(message) {
-        if (typeof window.showConfirm === "function") {
-            return await window.showConfirm(message);
-        }
-
-        return window.confirm(message);
+async function confirmAction(message, options = {}) {
+    if (typeof window.showConfirm === "function") {
+        return await window.showConfirm(message, options);
     }
 
+    return window.confirm(message);
+}
     // =========================================
     // AUTHENTICATION
     // =========================================
@@ -230,6 +236,102 @@
         }
     }
 
+        // =========================================
+    // LOAD PENDING CONTRACTOR APPROVALS
+    // =========================================
+
+    async function loadPendingContractors() {
+        const headers = getAuthHeaders();
+        if (!headers) return;
+
+        pendingTableBody.innerHTML = `
+            <tr>
+                <td colspan="6" class="table-message">
+                    Loading pending requests...
+                </td>
+            </tr>
+        `;
+
+        pendingContractorCount.textContent = "Loading...";
+
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/admin/pending-contractors`,
+                {
+                    method: "GET",
+                    headers
+                }
+            );
+
+            if (await handleUnauthorized(response)) return;
+
+            const result = await readResponse(response);
+
+            if (!response.ok) {
+                throw new Error(
+                    result.detail || "Failed to load pending requests."
+                );
+            }
+
+            if (!Array.isArray(result)) {
+                throw new Error("Invalid pending contractor data.");
+            }
+
+            pendingContractorCount.textContent =
+                `${result.length} pending`;
+
+            if (result.length === 0) {
+                pendingTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="table-message">
+                            No pending approval requests.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            pendingTableBody.innerHTML = result.map(contractor => `
+                <tr>
+                    <td>
+                        <strong>${escapeHTML(contractor.name)}</strong>
+                    </td>
+
+                    <td>${escapeHTML(contractor.company_name || "Not provided")}</td>
+
+                    <td>${escapeHTML(contractor.email)}</td>
+
+                    <td>${escapeHTML(contractor.phone || "Not provided")}</td>
+
+                    <td>${escapeHTML(contractor.service_type)}</td>
+
+                    <td>
+                        <button
+                            type="button"
+                            class="action-btn approve-btn"
+                            data-user-id="${escapeHTML(contractor.user_id)}"
+                        >
+                            Approve
+                        </button>
+                    </td>
+                </tr>
+            `).join("");
+
+        } catch (error) {
+            console.error("Pending approvals loading error:", error);
+
+            pendingTableBody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="table-message">
+                        Unable to load pending requests.
+                    </td>
+                </tr>
+            `;
+
+            pendingContractorCount.textContent = "Unable to load";
+        }
+    }
+
     // =========================================
     // MODAL CONTROLS
     // =========================================
@@ -291,7 +393,7 @@
 
     async function deleteContractor(contractorId, button) {
         const confirmed = await confirmAction(
-            "Are you sure you want to delete this contractor?"
+            "Delete this contractor, their linked login account, and all associated documents? This action cannot be undone."
         );
 
         if (!confirmed) return;
@@ -472,6 +574,72 @@
         }
     });
 
+        // =========================================
+    // APPROVE PENDING CONTRACTORS
+    // =========================================
+
+    pendingTableBody.addEventListener("click", async function (event) {
+        const button = event.target.closest(".approve-btn");
+
+        if (!button) return;
+
+        const userId = button.dataset.userId;
+
+        if (!userId) return;
+
+const confirmed = await confirmAction(
+    "This contractor will be allowed to access their VendorVault account.",
+    {
+        title: "Approve Contractor",
+        confirmText: "Approve",
+        confirmVariant: "approve"
+    }
+);
+
+if (!confirmed) return;
+
+        button.disabled = true;
+        button.textContent = "Approving...";
+
+        try {
+            const headers = getAuthHeaders();
+            if (!headers) return;
+
+            const response = await fetch(
+                `${API_BASE_URL}/admin/approve-contractor/${encodeURIComponent(userId)}`,
+                {
+                    method: "PATCH",
+                    headers
+                }
+            );
+
+            if (await handleUnauthorized(response)) return;
+
+            const result = await readResponse(response);
+
+            if (!response.ok) {
+                throw new Error(
+                    result.detail || "Failed to approve contractor."
+                );
+            }
+
+            notify(
+                result.message || "Contractor approved successfully!",
+                "success"
+            );
+
+            await loadPendingContractors();
+            await loadContractors();
+
+        } catch (error) {
+            console.error("Contractor approval error:", error);
+            notify(error.message || "Unable to approve contractor.", "error");
+
+            button.disabled = false;
+            button.textContent = "Approve";
+        }
+    });
+
     // =========================================
     // MODAL EVENTS
     // =========================================
@@ -504,6 +672,7 @@
         if (!headers) return;
 
         await loadContractors();
+        await loadPendingContractors();
 
         const urlParams = new URLSearchParams(window.location.search);
 

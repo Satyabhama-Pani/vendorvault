@@ -38,6 +38,8 @@ from .security import (
     verify_password,
     create_access_token,
     verify_access_token,
+    create_registration_status_token,
+    verify_registration_status_token,
 )
 
 
@@ -345,18 +347,28 @@ def mark_notification_read(
         "message": "Notification marked as read"
     }
 
+# --------------------------------------------------
+# CORS CONFIGURATION
+# --------------------------------------------------
+
+FRONTEND_ORIGINS = os.getenv(
+    "FRONTEND_ORIGINS",
+    "http://127.0.0.1:5500,http://localhost:5500"
+)
+
+allowed_origins = [
+    origin.strip().rstrip("/")
+    for origin in FRONTEND_ORIGINS.split(",")
+    if origin.strip()
+]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://127.0.0.1:5500",
-        "http://localhost:5500",
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 
 # --------------------------------------------------
 # REQUEST SIZE CHECK
@@ -624,10 +636,12 @@ def register_contractor(
 
         db.add(new_user)
         db.commit()
+        db.refresh(new_user)
 
         return {
             "message": "Registration successful. Awaiting admin approval.",
             "status": "pending",
+            "status_token": create_registration_status_token(new_user.id),
         }
 
     except IntegrityError:
@@ -647,6 +661,32 @@ def register_contractor(
 
 
 # --------------------------------------------------
+@app.get("/registration-status")
+def get_registration_status(token: str, db: Session = Depends(get_db)):
+    payload = verify_registration_status_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Registration status link is invalid or expired")
+    try:
+        user_id = int(payload.get("sub"))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid status token")
+
+    user = db.query(models.User).filter(
+        models.User.id == user_id,
+        models.User.role == "contractor",
+    ).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Registration not found")
+
+    if user.status == "approved":
+        return {
+            "status": "approved",
+            "access_token": create_access_token({"sub": str(user.id), "role": "contractor"}),
+            "role": "contractor",
+        }
+    return {"status": user.status}
+
+
 # LOGIN
 # --------------------------------------------------
 
@@ -895,8 +935,19 @@ def get_contractors(
     db: Session = Depends(get_db),
     current_admin: models.User = Depends(get_current_admin),
 ):
-    query = db.query(models.Contractor)
-
+    query = (
+        db.query(models.Contractor)
+        .outerjoin(
+            models.User,
+            models.User.contractor_id == models.Contractor.id
+        )
+        .filter(
+            or_(
+                models.User.id.is_(None),
+                models.User.status == "approved"
+            )
+        )
+    )
     if name:
         query = query.filter(
             models.Contractor.name.ilike(f"%{name.strip()}%")
@@ -1040,48 +1091,51 @@ def delete_contractor(
     contractor = db.query(models.Contractor).filter(
         models.Contractor.id == contractor_id
     ).first()
-
     if not contractor:
-        raise HTTPException(
-            status_code=404,
-            detail="Contractor not found",
-        )
+        raise HTTPException(status_code=404, detail="Contractor not found")
 
-    has_documents = db.query(models.Document.id).filter(
+    documents = db.query(models.Document).filter(
         models.Document.contractor_id == contractor_id
+    ).all()
+    document_ids = [item.id for item in documents]
+    storage_paths = [item.file_path for item in documents if item.file_path]
+    linked_user = db.query(models.User).filter(
+        models.User.contractor_id == contractor_id,
+        models.User.role == "contractor",
     ).first()
-
-    if has_documents:
-        raise HTTPException(
-            status_code=409,
-            detail="Cannot delete contractor while documents exist",
-        )
-
-    linked_user = db.query(models.User.id).filter(
-        models.User.contractor_id == contractor_id
-    ).first()
-
-    if linked_user:
-        raise HTTPException(
-            status_code=409,
-            detail="Cannot delete contractor while a user account is linked",
-        )
 
     try:
+        if document_ids:
+            db.query(models.Notification).filter(
+                models.Notification.document_id.in_(document_ids)
+            ).delete(synchronize_session=False)
+        if linked_user:
+            db.query(models.Notification).filter(
+                models.Notification.user_id == linked_user.id
+            ).delete(synchronize_session=False)
+            db.delete(linked_user)
+        for document in documents:
+            db.delete(document)
         db.delete(contractor)
         db.commit()
     except Exception:
         db.rollback()
         logger.exception("Contractor deletion failed")
-        raise HTTPException(
-            status_code=500,
-            detail="Could not delete contractor",
-        )
+        raise HTTPException(status_code=500, detail="Could not delete contractor and related records")
 
-    return {"message": "Contractor deleted successfully"}
+    if storage_paths:
+        try:
+            supabase.storage.from_(STORAGE_BUCKET).remove(storage_paths)
+        except Exception:
+            logger.exception("Contractor deleted but Storage cleanup failed")
+
+    return {
+        "message": "Contractor and linked account deleted successfully",
+        "deleted_documents": len(documents),
+        "linked_account_deleted": linked_user is not None,
+    }
 
 
-# --------------------------------------------------
 # DOCUMENT UPLOAD
 # --------------------------------------------------
 
@@ -1432,9 +1486,20 @@ def get_dashboard_stats(
     today = date.today()
     next_30_days = today + timedelta(days=30)
 
-    total_contractors = db.query(
-        func.count(models.Contractor.id)
-    ).scalar() or 0
+    total_contractors = (
+        db.query(func.count(models.Contractor.id))
+        .outerjoin(
+            models.User,
+            models.User.contractor_id == models.Contractor.id
+        )
+        .filter(
+            or_(
+                models.User.id.is_(None),
+                models.User.status == "approved"
+            )
+        )
+        .scalar() or 0
+    )
 
     stats = db.query(
         func.count(models.Document.id).label("total_documents"),
@@ -1502,9 +1567,24 @@ def get_recent_contractors(
     db: Session = Depends(get_db),
     current_admin: models.User = Depends(get_current_admin),
 ):
-    return db.query(models.Contractor).order_by(
-        models.Contractor.id.desc()
-    ).limit(5).all()
+    return (
+        db.query(models.Contractor)
+        .outerjoin(
+            models.User,
+            models.User.contractor_id == models.Contractor.id
+        )
+        .filter(
+            or_(
+                models.User.id.is_(None),
+                models.User.status == "approved"
+            )
+        )
+        .order_by(
+            models.Contractor.id.desc()
+        )
+        .limit(5)
+        .all()
+    )
 
 
 # --------------------------------------------------

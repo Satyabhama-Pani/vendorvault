@@ -37,10 +37,13 @@
         }, 3000);
     }
 
-    function showConfirm(message) {
+    function showConfirm(message, options = {}) {
         return new Promise((resolve) => {
             const previousActiveElement = document.activeElement;
             const previousOverflow = document.body.style.overflow;
+
+            const variant =
+                options.confirmVariant === "approve" ? "approve" : "delete";
 
             const overlay = document.createElement("div");
             overlay.className = "confirm-overlay";
@@ -53,7 +56,7 @@
                      aria-labelledby="confirm-title"
                      aria-describedby="confirm-message">
 
-                    <h3 id="confirm-title">Confirm Deletion</h3>
+                    <h3 id="confirm-title"></h3>
 
                     <p class="confirm-message"></p>
 
@@ -62,18 +65,24 @@
                             Cancel
                         </button>
 
-                        <button type="button" class="confirm-delete">
-                            Delete
+                        <button type="button" class="confirm-action">
                         </button>
                     </div>
                 </div>
             `;
 
-            overlay.querySelector(".confirm-message").textContent =
-                String(message ?? "");
-
+            const title = overlay.querySelector("#confirm-title");
+            const messageElement = overlay.querySelector(".confirm-message");
             const cancelButton = overlay.querySelector(".confirm-cancel");
-            const deleteButton = overlay.querySelector(".confirm-delete");
+            const confirmButton = overlay.querySelector(".confirm-action");
+
+            title.textContent = options.title || "Confirm Deletion";
+            messageElement.textContent = String(message ?? "");
+
+            confirmButton.textContent =
+                options.confirmText || "Delete";
+
+            confirmButton.classList.add(`confirm-${variant}`);
 
             document.body.appendChild(overlay);
             document.body.style.overflow = "hidden";
@@ -86,7 +95,6 @@
                 isClosed = true;
 
                 document.removeEventListener("keydown", handleEscape);
-
                 overlay.remove();
                 document.body.style.overflow = previousOverflow;
 
@@ -106,13 +114,8 @@
                 }
             }
 
-            cancelButton.addEventListener("click", () => {
-                close(false);
-            });
-
-            deleteButton.addEventListener("click", () => {
-                close(true);
-            });
+            cancelButton.addEventListener("click", () => close(false));
+            confirmButton.addEventListener("click", () => close(true));
 
             overlay.addEventListener("click", (event) => {
                 if (event.target === overlay) {
@@ -121,7 +124,6 @@
             });
 
             document.addEventListener("keydown", handleEscape);
-
             cancelButton.focus();
         });
     }
