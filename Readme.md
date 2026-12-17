@@ -1,123 +1,324 @@
-# VendorVault – Contractor & Document Management System
+# 🗂️ VendorVault – Contractor & Document Management System
 
-VendorVault is a web-based application designed to manage contractor information and their associated documents. It provides a centralized platform to organize contractor records, upload and download documents, and manage document expiry dates.
+VendorVault is a web-based contractor document management system designed to organize contractor information and manage their associated documents through a centralized platform.
 
-**Project Status:** In Progress
+It helps administrators manage contractor accounts, review registrations, maintain document records, monitor expiry dates, and manage document-related notifications. Contractors can access their own dashboard and manage their documents through a separate interface.
 
-## Technologies Used
+**🚀 Project Status:** Core Features Implemented – Deployment Pending
 
-- **Programming Language:** Python
-- **Backend Framework:** FastAPI
-- **ORM:** SQLAlchemy
-- **Database:** SQLite
-- **Frontend:** HTML, CSS, JavaScript
+---
 
-## Features
+## 📌 1. Problem Statement
 
-- Contractor information management.
+Managing contractor information and important documents manually can become difficult as the number of contractors increases.
+
+Documents may be scattered across different locations, expiry dates can be overlooked, and administrators may find it difficult to track contractor records efficiently.
+
+VendorVault addresses these problems by providing a centralized platform for contractor management and document tracking.
+
+## 📖 2. Project Overview
+
+VendorVault provides two separate interfaces:
+
+- **Admin Panel:** Allows administrators to manage contractors, review registrations, manage documents, and monitor notifications.
+- **Contractor Panel:** Allows approved contractors to access their dashboard, view their profile, and manage their own documents.
+
+The application uses a FastAPI backend, a relational database, and a JavaScript-based frontend.
+
+## ✨ 3. Key Features
+
+### 🔐 Authentication and Account Management
+- User registration and login.
+- JWT-based authentication.
+- Role-based access for administrators and contractors.
+- Pending contractor registration approval.
+- Registration status tracking.
+- Separate admin and contractor interfaces.
+
+### 👥 Contractor Management
 - Add and manage contractor records.
-- PDF document upload functionality.
-- Download uploaded documents.
-- Document expiry-date management.
-- Update document expiry dates.
-- REST API development using FastAPI.
-- Database integration using SQLAlchemy.
-- Frontend-backend communication using JavaScript Fetch API.
+- View registered contractors.
+- Approve or reject contractor registrations.
+- Delete contractor records and their associated database records.
 
-## Project Structure
+### 📄 Document Management
+- Upload PDF documents.
+- Validate PDF file format and file size.
+- Download uploaded documents.
+- Manage document information and expiry dates.
+- Restrict contractors to accessing their own documents.
+
+### ⏰ Expiry Management and Notifications
+- Track document expiry dates.
+- Identify valid, expiring, and expired documents.
+- Generate expiry reminder notifications.
+- View in-app notifications.
+
+### 📊 Dashboard
+- Admin dashboard with contractor and document statistics.
+- Separate contractor dashboard.
+- Organized contractor and document information.
+
+## 🛠️ 4. Technology Stack
+
+| Component | Technology |
+|---|---|
+| Programming Language | Python |
+| Backend Framework | FastAPI |
+| ORM | SQLAlchemy |
+| Database | PostgreSQL (Supabase) |
+| Database Migrations | Alembic |
+| Authentication | JWT |
+| Frontend | HTML, CSS, JavaScript |
+| API Communication | JavaScript Fetch API |
+| File Storage | Supabase Storage |
+| API Documentation | Swagger UI |
+
+## 🏗️ 5. Project Architecture
+
+VendorVault follows a frontend-backend architecture.
 
 ```text
-VendorVault/
+                   VendorVault
+                        |
+             +----------+----------+
+             |                     |
+          Frontend               Backend
+       HTML, CSS, JS              FastAPI
+             |                     |
+             |                  REST APIs
+             |                     |
+             +--- HTTP Requests ---+
+                                   |
+                         +---------+---------+
+                         |                   |
+                      Database           File Storage
+                    PostgreSQL          Supabase Storage
+                    (Supabase)          (PDF Documents)
+```
+
+### Main Backend Components
+
+- `main.py` – API endpoints and application logic.
+- `models.py` – Database models.
+- `schemas.py` – Request and response validation.
+- `database.py` – Database connection and session management.
+- `security.py` – Authentication and token-related functionality.
+- `alembic/` – Database migration management.
+
+## 📁 6. Project Structure
+
+```text
+vendorvault/
 │
 ├── app/
-│   ├── __init__.py
 │   ├── main.py
 │   ├── database.py
 │   ├── models.py
-│   └── schemas.py
+│   ├── schemas.py
+│   └── security.py
+│
+├── alembic/
+│   └── versions/
 │
 ├── frontend/
-│   ├── assets/
 │   ├── css/
 │   │   └── style.css
 │   ├── js/
-│   │   ├── app.js
-│   │   ├── contractors.js
-│   │   ├── documents.js
-│   │   ├── expiry.js
-│   │   └── toast.js
+│   ├── index.html
 │   ├── contractors.html
 │   ├── documents.html
-│   ├── expiry.html
-│   ├── index.html
-│   └── favicon.svg
+│   ├── register.html
+│   └── pending.html
 │
-├── uploads/
+├── screenshots/
+│   ├── admin_dashboard.png
+│   ├── all_contractors.png
+│   ├── all_documents.png
+│   ├── contractors_dashboard.png
+│   ├── expiry_documents.png
+│   ├── login_page.png
+│   ├── my_profile.png
+│   ├── notifications.png
+│   └── registration.png
+│
 ├── .gitignore
-├── requirement.txt
-└── vendorvault.db
+├── alembic.ini
+├── requirements.txt
+└── README.md
 ```
 
-## Installation & Setup
+*Note: This structure highlights the main project components. Additional frontend files and backend modules may exist.*
 
-### 1. Clone the repository
+## ⚙️ 7. Installation and Setup
+
+### Prerequisites
+
+- Python 3.10 or later.
+- Git.
+- A Supabase project with PostgreSQL and Storage configured.
+
+### Step 1: Clone the Repository
 
 ```bash
 git clone https://github.com/Satyabhama-Pani/vendorvault.git
-cd VendorVault
+cd vendorvault
 ```
 
-### 2. Create a virtual environment
+### Step 2: Create a Virtual Environment
 
 ```bash
 python -m venv .venv
 ```
 
-### 3. Activate the virtual environment
+### Step 3: Activate the Virtual Environment
 
 **Windows:**
 
-```bash
+```powershell
 .venv\Scripts\activate
 ```
 
-### 4. Install dependencies
+### Step 4: Install Dependencies
 
 ```bash
-pip install -r requirement.txt
+pip install -r requirements.txt
 ```
 
-### 5. Run the application
+### Step 5: Configure Environment Variables
+
+Create a `.env` file in the project root and configure the required variables:
+
+```env
+DATABASE_URL=your_database_connection_string
+SUPABASE_URL=your_supabase_project_url
+SUPABASE_SECRET_KEY=your_supabase_secret_key
+FRONTEND_ORIGINS=http://127.0.0.1:5500,http://localhost:5500
+```
+
+Use your own Supabase credentials. Never upload `.env` or secret keys to GitHub.
+
+### Step 6: Apply Database Migrations
+
+```bash
+alembic upgrade head
+```
+
+### Step 7: Start the Backend Server
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-### 6. Access API Documentation
+### Step 8: Start the Frontend
 
-Open the following URL in your browser:
+Open another terminal from the project root:
+
+```bash
+python -m http.server 5500 --directory frontend
+```
+
+Open the application:
+
+```text
+http://127.0.0.1:5500
+```
+
+### Step 9: Access API Documentation
+
+Open the following URL:
 
 ```text
 http://127.0.0.1:8000/docs
 ```
 
-## Learning Outcomes
+## 🖼️ 8. Application Screenshots
 
-- Understanding backend development with FastAPI.
-- Building REST APIs.
-- Working with databases using SQLAlchemy.
-- Performing database operations with SQLite.
-- Handling PDF file uploads and downloads.
-- Connecting frontend JavaScript with backend APIs.
-- Managing document expiry dates.
+### 🔑 Authentication
 
-## Future Improvements
+**Login Page**
 
-- Improve input validation and error handling.
-- Enhance application security.
-- Add more contractor and document management capabilities.
-- Improve application testing and reliability.
+![VendorVault Login](screenshots/login_page.png)
+
+**New Contractor Registration**
+
+![Contractor Registration](screenshots/registration.png)
+
+### 📊 Admin Panel
+
+**Admin Dashboard**
+
+![Admin Dashboard](screenshots/admin_dashboard.png)
+
+**All Contractors**
+
+![All Contractors](screenshots/all_contractors.png)
+
+**All Documents**
+
+![All Documents](screenshots/all_documents.png)
+
+**Expiry Documents**
+
+![Expiry Documents](screenshots/expiry_documents.png)
+
+**Notifications**
+
+![Notifications](screenshots/notifications.png)
+
+### 👤 Contractor Panel
+
+**Contractor Dashboard**
+
+![Contractor Dashboard](screenshots/contractors_dashboard.png)
+
+**My Profile**
+
+![Contractor Profile](screenshots/my_profile.png)
+
+## 🔄 9. Application Workflow
+
+1. A contractor creates an account through the registration page.
+2. The newly registered account remains pending until administrator approval.
+3. The administrator reviews the registration and approves or rejects it.
+4. Approved contractors can log in and access their dashboard.
+5. Contractors can manage their own document records.
+6. Administrators can manage contractor and document information.
+7. The system tracks document expiry dates and supports in-app reminder notifications.
+
+## 🎯 10. Project Objectives
+
+- Build a practical backend application using FastAPI.
+- Understand REST API development and integration.
+- Implement authentication and role-based authorization.
+- Work with relational databases using SQLAlchemy.
+- Manage database schema changes using Alembic.
+- Implement PDF upload and download functionality.
+- Integrate cloud database and file storage services.
+- Develop a functional frontend using HTML, CSS, and JavaScript.
+
+## 🔮 11. Future Improvements
+
+- Deploy the application for public access.
+- Add automated email notifications.
+- Improve automated testing and test coverage.
+- Add additional reporting and document management capabilities.
+- Improve backup and recovery procedures.
+
+## 👨‍💻 12. Developer
+
+**GitHub:** [Satyabhama-Pani](https://github.com/Satyabhama-Pani)
+
+**LinkedIn:** [Satyabhama Pani](https://www.linkedin.com/in/satyabhamapani06/)
 
 ---
 
-**Note:** VendorVault is currently under development. Additional features and improvements are planned.
+## 📌 Project Status
+
+The core application features have been implemented, including authentication, contractor registration approval, contractor management, document management, expiry tracking, and in-app notifications.
+
+The project is currently undergoing final documentation and deployment preparation.
+
+---
+
+**Disclaimer:** VendorVault is a document-management tool. It does not independently verify document authenticity, legal validity, or regulatory compliance.
