@@ -1,5 +1,5 @@
 
-const API_BASE_URL = "http://127.0.0.1:8000";
+const API_BASE_URL = window.API_BASE_URL;
 
 // Login form handling
 const loginForm = document.getElementById("loginForm");
@@ -29,7 +29,7 @@ if (loginForm) {
         loginButton.disabled = true;
         loginButton.textContent = "Logging in...";
 
-        // Clear any previous session before attempting a new login
+        // Clear previous session
         sessionStorage.removeItem("access_token");
         sessionStorage.removeItem("user_role");
 
@@ -73,7 +73,7 @@ if (loginForm) {
                 throw new Error("Invalid login response from server.");
             }
 
-            // Store JWT for the current tab session
+            // Store JWT for current tab session
             sessionStorage.setItem("access_token", data.access_token);
             sessionStorage.setItem("user_role", data.role);
 
@@ -104,7 +104,6 @@ if (loginForm) {
         }
     });
 }
-
 
 // Logout handling
 function logout() {

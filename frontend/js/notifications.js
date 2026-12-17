@@ -64,7 +64,7 @@
 
             try {
                 response = await fetch(
-                    `${APP_API_BASE_URL}${path}`,
+                    `${window.API_BASE_URL}${path}`,
                     {
                         ...options,
                         headers: {
