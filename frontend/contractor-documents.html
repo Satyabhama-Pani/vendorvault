@@ -4,23 +4,30 @@
     <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Manage your own VendorVault documents."><meta name="theme-color" content="#111827">
     <title>VendorVault | My Documents</title>
-    <link rel="stylesheet" href="css/style.css"><link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://vendorvault-api.onrender.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/sidebar.js"></script><link rel="icon" type="image/svg+xml" href="favicon.svg">
     <script src="js/config.js"></script>
     <script src="js/contractor-session.js"></script>
 </head>
 <body>
 <div class="app-container contractor-app">
-    <aside class="sidebar">
+    <aside class="sidebar" id="app-sidebar">
         <div class="logo"><span class="logo-mark">V</span><span>VendorVault</span></div>
         <nav class="sidebar-nav" aria-label="Contractor navigation">
-            <a href="contractor-dashboard.html" class="nav-link"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></a>
-            <a href="contractor-profile.html" class="nav-link"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>My Profile</span></a>
-            <a href="contractor-documents.html" class="nav-link active" aria-current="page"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>My Documents</span></a>
+            <a href="contractor-dashboard.html" class="nav-link"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></a>
+            <a href="contractor-profile.html" class="nav-link"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>My Profile</span></a>
+            <a href="contractor-documents.html" class="nav-link active" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>My Documents</span></a>
         </nav>
-        <div class="sidebar-bottom"><button type="button" class="sidebar-logout" id="contractor-logout-btn"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg><span>Logout</span></button></div>
+        <div class="sidebar-bottom"><button type="button" class="sidebar-logout" id="contractor-logout-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg><span>Logout</span></button></div>
     </aside>
     <main class="main-content">
-        <header class="topbar"><div class="page-heading"><h1>My Documents</h1><p>Upload and manage your documents</p></div><div class="user-profile"><div class="user-avatar" id="contractor-avatar">C</div><div class="user-info"><strong id="contractor-header-name">Contractor</strong><span>Contractor Account</span></div></div></header>
+        <header class="topbar">
+            <button type="button" class="sidebar-toggle" aria-label="Open navigation menu" aria-expanded="true" aria-controls="app-sidebar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="page-heading"><h1>My Documents</h1><p>Your PDFs and expiry dates, kept together</p></div><div class="user-profile"><div class="user-avatar" id="contractor-avatar">C</div><div class="user-info"><strong id="contractor-header-name">Contractor</strong><span>Contractor Account</span></div></div></header>
         <section class="contractor-page-content">
             <div class="contractor-section-heading"><div><h2>Your Documents</h2><p>Only documents linked to your contractor account are shown here.</p></div></div>
             <section class="contractor-panel contractor-upload-panel">
@@ -35,8 +42,8 @@
                 </form>
             </section>
             <section class="contractor-panel">
-                <div class="contractor-panel-heading contractor-documents-heading"><div><h2>Document Library</h2><p id="contractor-document-count">Loading your documents...</p></div><div class="contractor-search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="contractor-document-search" type="search" placeholder="Search documents" aria-label="Search documents"></div></div>
-                <div class="contractor-table-wrap"><table class="contractor-documents-table"><thead><tr><th>Document</th><th>Upload date</th><th>Expiry date</th><th>Status</th><th>Action</th></tr></thead><tbody id="contractor-documents-body"><tr><td colspan="5" class="contractor-table-message">Loading documents...</td></tr></tbody></table></div>
+                <div class="contractor-panel-heading contractor-documents-heading"><div><h2>Document Library</h2><p id="contractor-document-count">Loading your documents...</p></div><div class="contractor-search-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="contractor-document-search" type="search" placeholder="Search documents" aria-label="Search documents"></div></div>
+                <div class="contractor-table-wrap"><table class="contractor-documents-table"><thead><tr><th scope="col">Document</th><th scope="col">Upload date</th><th scope="col">Expiry date</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="contractor-documents-body"><tr><td colspan="5" class="contractor-table-message">Loading documents...</td></tr></tbody></table></div>
             </section>
         </section>
     </main>

@@ -15,6 +15,7 @@
     }
 
     let notifications = [];
+    let loading = false;
 
     function escapeHTML(value) {
         return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -93,7 +94,7 @@
 
             if (!response.ok) {
                 throw new Error(
-                    data?.detail || "Notification request failed."
+                    window.detailText(data?.detail, "Notification request failed.")
                 );
             }
 
@@ -110,6 +111,10 @@
 
         elements.count.textContent = unread > 99 ? "99+" : unread;
         elements.count.hidden = unread === 0;
+        elements.bell.setAttribute(
+            "aria-label",
+            unread > 0 ? `Notifications, ${unread} unread` : "Notifications"
+        );
     }
 
     function renderNotifications() {
@@ -117,7 +122,7 @@
 
         if (notifications.length === 0) {
             elements.list.innerHTML = `
-                <p>No notifications available.</p>
+                <p>No notifications yet. Expiry reminders will appear here.</p>
             `;
             return;
         }
@@ -163,6 +168,8 @@
     }
 
     async function loadNotifications() {
+        if (loading) return;
+        loading = true;
         elements.list.innerHTML = "<p>Loading notifications...</p>";
 
         try {
@@ -179,8 +186,11 @@
             console.error("Notification loading error:", error);
 
             elements.list.innerHTML = `
-                <p>${escapeHTML(error.message)}</p>
+                <p>Could not load notifications. ${escapeHTML(error.message)}</p>
+                <p><button type="button" class="retry-notifications">Try again</button></p>
             `;
+        } finally {
+            loading = false;
         }
     }
 
@@ -206,6 +216,7 @@
             if (typeof window.showToast === "function") {
                 window.showToast(error.message, "error");
             }
+            renderNotifications();
         }
     }
 
@@ -217,9 +228,16 @@
             "aria-expanded",
             String(!isOpen)
         );
+        // Refresh on open so reminders generated elsewhere
+        // (e.g. Generate Reminders) show without a page reload.
+        if (!isOpen) loadNotifications();
     });
 
     elements.list.addEventListener("click", event => {
+        if (event.target.closest(".retry-notifications")) {
+            loadNotifications();
+            return;
+        }
         const button = event.target.closest(
             ".mark-notification-read"
         );
@@ -231,7 +249,16 @@
         );
 
         if (Number.isSafeInteger(notificationId)) {
+            button.disabled = true;
             markAsRead(notificationId);
+        }
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !elements.panel.hidden) {
+            elements.panel.hidden = true;
+            elements.bell.setAttribute("aria-expanded", "false");
+            elements.bell.focus();
         }
     });
 

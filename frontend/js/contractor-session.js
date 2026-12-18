@@ -1,14 +1,31 @@
 
 // Shared session protection for contractor-only pages.
 (function () {
-    const token = sessionStorage.getItem("access_token");
-    const role = sessionStorage.getItem("user_role");
+    function guardContractorSession() {
+        const token = sessionStorage.getItem("access_token");
+        const role = sessionStorage.getItem("user_role");
 
-    if (!token || role !== "contractor") {
+        if (token && role === "contractor") return;
+
+        // A signed-in admin landed on a contractor page: send them
+        // to their own dashboard instead of destroying their session.
+        if (token && role === "admin") {
+            window.location.replace("index.html");
+            return;
+        }
+
         sessionStorage.removeItem("access_token");
         sessionStorage.removeItem("user_role");
+        sessionStorage.removeItem("registration_status_token");
         window.location.replace("login.html");
     }
+
+    guardContractorSession();
+
+    // Re-check when restored from the back/forward cache after logout.
+    window.addEventListener("pageshow", event => {
+        if (event.persisted) guardContractorSession();
+    });
 })();
 
 const CONTRACTOR_API_BASE_URL = window.API_BASE_URL;
@@ -16,6 +33,7 @@ const CONTRACTOR_API_BASE_URL = window.API_BASE_URL;
 function contractorLogout() {
     sessionStorage.removeItem("access_token");
     sessionStorage.removeItem("user_role");
+    sessionStorage.removeItem("registration_status_token");
     window.location.replace("login.html");
 }
 
@@ -112,7 +130,7 @@ async function contractorApiRequest(path, options = {}) {
         throw new Error("Unable to connect to the server. Please try again.");
     }
 
-    if (response.status === 401) {
+    if (response.status === 401 || response.status === 403) {
         contractorLogout();
         throw new Error("Your session has expired. Please log in again.");
     }

@@ -16,14 +16,30 @@ if (registerForm) {
         const confirmPassword = document.getElementById("confirm_password").value;
 
         const button = registerForm.querySelector("button[type='submit']");
+        const message = document.getElementById("registerMessage");
+
+        function showError(text, fieldId) {
+            if (message) {
+                message.textContent = text;
+                message.hidden = false;
+            }
+            const field = fieldId && document.getElementById(fieldId);
+            if (field) {
+                field.setAttribute("aria-invalid", "true");
+                field.focus();
+            }
+        }
+        registerForm.querySelectorAll("[aria-invalid]")
+            .forEach(field => field.removeAttribute("aria-invalid"));
+        if (message) message.hidden = true;
 
         if (password !== confirmPassword) {
-            alert("Passwords do not match.");
+            showError("Passwords do not match. Please re-enter them.", "confirm_password");
             return;
         }
 
         if (!/^[0-9]{10,15}$/.test(phone)) {
-            alert("Phone number must contain 10 to 15 digits.");
+            showError("Phone number must contain 10 to 15 digits, with no spaces.", "phone");
             return;
         }
 
@@ -31,6 +47,15 @@ if (registerForm) {
 
         button.disabled = true;
         button.textContent = "Creating Account...";
+        const wakeTimer = window.setTimeout(() => {
+            if (button.disabled) {
+                button.textContent = "Server is waking up, first sign-in may take a few seconds";
+            }
+        }, 3000);
+
+        // A new registration replaces any session in this tab.
+        sessionStorage.removeItem("access_token");
+        sessionStorage.removeItem("user_role");
 
         try {
             const response = await fetch(`${API_BASE_URL}/register`, {
@@ -42,7 +67,7 @@ if (registerForm) {
                     name,
                     email,
                     phone,
-                    company_name,
+                    company_name: company_name || null,
                     service_type,
                     password
                 })
@@ -55,7 +80,7 @@ if (registerForm) {
                     ? data.detail
                     : "Registration failed. Please check your details.";
 
-                alert(detail);
+                showError(detail);
                 return;
             }
 
@@ -63,14 +88,15 @@ if (registerForm) {
                 sessionStorage.setItem("registration_status_token", data.status_token);
                 window.location.replace("pending.html");
             } else {
-                alert("Unexpected registration response.");
+                showError("Unexpected registration response. Please try signing in.");
             }
 
         } catch (error) {
             console.error("Registration error:", error);
-            alert("Unable to connect to the server. Please try again.");
+            showError("Unable to connect to the server. Please try again.");
 
         } finally {
+            window.clearTimeout(wakeTimer);
             button.disabled = false;
             button.textContent = "Create Account";
         }

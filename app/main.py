@@ -1,32 +1,34 @@
 
 import os
 
-from supabase import create_client
 from fastapi.responses import Response
 import logging
 import time
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 
 from fastapi import (
     FastAPI,
     Depends,
+    Header,
     HTTPException,
+    Query,
     UploadFile,
     File,
     Form,
     Request,
 )
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-# from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
-from sqlalchemy import func, case, or_
+from sqlalchemy import func, case, or_, text
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -53,20 +55,36 @@ logger = logging.getLogger(__name__)
 
 security_scheme = HTTPBearer(auto_error=False)
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-UPLOAD_DIR = BASE_DIR / "uploads"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 # Supabase Storage
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
 
-if not SUPABASE_URL or not SUPABASE_SECRET_KEY:
-    raise RuntimeError("Supabase Storage configuration is missing")
+_supabase_client = None
 
-supabase = create_client(
-    SUPABASE_URL,
-    SUPABASE_SECRET_KEY,
-)
+
+def get_supabase():
+    """Return the Supabase client, creating it on first use.
+
+    Storage is only needed for document upload/download/delete, so the
+    rest of the API (and local development/tests) must still run when
+    Supabase is not configured. Raises 503 instead of crashing at import.
+    """
+    global _supabase_client
+    if _supabase_client is None:
+        if not SUPABASE_URL or not SUPABASE_SECRET_KEY:
+            raise HTTPException(
+                status_code=503,
+                detail="Document storage is not configured on the server",
+            )
+        from supabase import create_client
+
+        _supabase_client = create_client(SUPABASE_URL, SUPABASE_SECRET_KEY)
+    return _supabase_client
+
+
+def india_today() -> date:
+    """Business date in India, regardless of the server's timezone."""
+    return datetime.now(ZoneInfo("Asia/Kolkata")).date()
 
 STORAGE_BUCKET = "uploads"
 
@@ -78,41 +96,10 @@ LOGIN_BLOCK_SECONDS = 15 * 60
 # Production deployment should use Redis or a reverse-proxy rate limiter.
 login_attempts = defaultdict(list)
 login_blocked_until = {}
-
-
-# --------------------------------------------------
-# FILE PATH SECURITY
-# --------------------------------------------------
-
-def resolve_upload_path(stored_path: str) -> Path:
-    """
-    Resolve both older relative paths and newer absolute paths.
-    Only files inside the uploads directory are allowed.
-    """
-
-    if not stored_path:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid file path",
-        )
-
-    path = Path(stored_path)
-
-    if not path.is_absolute():
-        path = BASE_DIR / path
-
-    path = path.resolve()
-    upload_root = UPLOAD_DIR.resolve()
-
-    try:
-        path.relative_to(upload_root)
-    except ValueError:
-        raise HTTPException(
-            status_code=403,
-            detail="Access to this file is not allowed",
-        )
-
-    return path
+# Same limits as login, for change-password current-password checks.
+change_password_attempts = defaultdict(list)
+change_password_blocked_until = {}
+_DUMMY_PASSWORD_HASH = hash_password("vendorvault-dummy-password-for-timing")
 
 
 # --------------------------------------------------
@@ -212,56 +199,89 @@ def get_current_contractor(
 # --------------------------------------------------
 
 
+_docs_enabled = os.getenv("ENABLE_API_DOCS") == "1"
 app = FastAPI(
     title="VendorVault",
     description="Contractor document management system",
     version="0.3.0",
+    # API docs enumerate every endpoint; off unless explicitly enabled.
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
 )
 
-@app.post("/notifications/generate-reminders")
-def generate_expiry_reminders(
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_admin),
-):
-    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
 
-    print("INDIA SERVER DATE:", today)
-    print("SERVER TIME:", datetime.now(ZoneInfo("Asia/Kolkata")))
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    # Never echo submitted input (e.g. passwords) back in 422 bodies.
+    errors = [
+        {"loc": list(error.get("loc", [])), "msg": error.get("msg", ""),
+         "type": error.get("type", "")}
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": errors})
+
+
+@app.exception_handler(Exception)
+async def unhandled_error_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled error on %s", request.url.path)
+    return JSONResponse(
+        status_code=500, content={"detail": "Internal server error"}
+    )
+
+def _generate_expiry_reminders(db: Session) -> int:
+    """Create due in-app expiry reminders; returns how many were
+    created. Idempotent (one per recipient/document/stage) with
+    catch-up, so it is safe to run automatically on every
+    notification load as well as from the manual button."""
+    today = india_today()
     reminder_days = [30, 15, 7, 1, 0]
-
+    # Catch-up: any document expiring within 30 days gets the
+    # smallest reminder stage that is still >= days left, so a
+    # missed day doesn't lose the reminder forever.
     documents = db.query(models.Document).filter(
-        models.Document.expiry_date.isnot(None)
+        models.Document.expiry_date.between(
+            today, today + timedelta(days=max(reminder_days))
+        )
     ).all()
 
     admins = db.query(models.User).filter(
-        models.User.role == "admin"
+        models.User.role == "admin",
+        models.User.status == "approved",
     ).all()
 
+    contractor_users = {
+        user.contractor_id: user
+        for user in db.query(models.User).filter(
+            models.User.role == "contractor",
+            models.User.status == "approved",
+            models.User.contractor_id.in_(
+                {document.contractor_id for document in documents}
+            ),
+        ).all()
+    } if documents else {}
+
+    existing_keys = {
+        (n.user_id, n.document_id, n.reminder_days)
+        for n in db.query(models.Notification).filter(
+            models.Notification.document_id.in_(
+                [document.id for document in documents]
+            )
+        ).all()
+    } if documents else set()
+
     created_count = 0
-    print("SERVER DATE:", today)
 
     for document in documents:
         days_left = (document.expiry_date - today).days
-
-        print(
-            "DOCUMENT:",
-            document.document_name,
-            "| EXPIRY:",
-            document.expiry_date,
-            "| DAYS LEFT:",
-            days_left
+        stage = min(
+            (days for days in reminder_days if days >= days_left),
+            default=None,
         )
-
-    for document in documents:
-        days_left = (document.expiry_date - today).days
-
-        if days_left not in reminder_days:
+        if stage is None:
             continue
 
-        contractor_user = db.query(models.User).filter(
-            models.User.contractor_id == document.contractor_id,
-            models.User.role == "contractor",
-        ).first()
+        contractor_user = contractor_users.get(document.contractor_id)
 
         recipients = []
 
@@ -272,19 +292,20 @@ def generate_expiry_reminders(
 
         for recipient in recipients:
 
-            existing = db.query(models.Notification).filter(
-                models.Notification.user_id == recipient.id,
-                models.Notification.document_id == document.id,
-                models.Notification.reminder_days == days_left,
-            ).first()
-
-            if existing:
+            key = (recipient.id, document.id, stage)
+            if key in existing_keys:
                 continue
+            existing_keys.add(key)
 
             if days_left == 0:
                 title = "Document expires today"
                 message = (
                     f"{document.document_name} expires today."
+                )
+            elif days_left == 1:
+                title = "Document expires tomorrow"
+                message = (
+                    f"{document.document_name} will expire tomorrow."
                 )
             else:
                 title = f"Document expires in {days_left} days"
@@ -296,7 +317,7 @@ def generate_expiry_reminders(
             notification = models.Notification(
                 user_id=recipient.id,
                 document_id=document.id,
-                reminder_days=days_left,
+                reminder_days=stage,
                 title=title,
                 message=message,
             )
@@ -305,6 +326,25 @@ def generate_expiry_reminders(
             created_count += 1
 
     db.commit()
+    return created_count
+
+
+@app.post("/notifications/generate-reminders")
+def generate_expiry_reminders(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_admin),
+):
+    # Manual refresh; reminders also generate automatically
+    # whenever notifications are loaded (see GET /notifications).
+    try:
+        created_count = _generate_expiry_reminders(db)
+    except Exception:
+        db.rollback()
+        logger.exception("Expiry reminder generation failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Could not generate expiry reminders",
+        )
 
     return {
         "message": "Expiry reminders generated successfully",
@@ -314,15 +354,32 @@ def generate_expiry_reminders(
 
 @app.get("/notifications")
 def get_notifications(
+    limit: int = Query(200, ge=1, le=1000),
+    offset: int = Query(0, ge=0, le=100000),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
+    # Automatic in-app reminders: generate any due reminders
+    # before listing, so no manual button press is needed.
+    # Idempotent; a generation failure must not hide existing
+    # notifications, so log and continue.
+    try:
+        _generate_expiry_reminders(db)
+    except Exception:
+        db.rollback()
+        logger.exception("Automatic reminder generation failed")
+
     notifications = (
         db.query(models.Notification)
         .filter(
             models.Notification.user_id == current_user.id
         )
-        .order_by(models.Notification.created_at.desc())
+        .order_by(
+            models.Notification.created_at.desc(),
+            models.Notification.id.desc(),
+        )
+        .offset(offset)
+        .limit(limit)
         .all()
     )
 
@@ -334,7 +391,8 @@ def get_notifications(
             "message": n.message,
             "reminder_days": n.reminder_days,
             "is_read": n.is_read,
-            "created_at": n.created_at,
+            "created_at": n.created_at.replace(tzinfo=timezone.utc).isoformat()
+            if n.created_at else None,
         }
         for n in notifications
     ]
@@ -373,18 +431,37 @@ FRONTEND_ORIGINS = os.getenv(
     "http://127.0.0.1:5500,http://localhost:5500"
 )
 
-allowed_origins = [
-    origin.strip().rstrip("/")
-    for origin in FRONTEND_ORIGINS.split(",")
-    if origin.strip()
-]
+allowed_origins = []
+for _origin in FRONTEND_ORIGINS.split(","):
+    _origin = _origin.strip().rstrip("/")
+    if not _origin:
+        continue
+    # Never allow "*" on an authenticated API: it would let any website
+    # call the API with a visitor's bearer token if one leaks into JS.
+    if _origin == "*" or not _origin.startswith(("http://", "https://")):
+        logger.warning("Ignoring unsafe FRONTEND_ORIGINS entry: %r", _origin)
+        continue
+    allowed_origins.append(_origin)
+
+# Compress JSON list responses (documents/contractors) on slow links,
+# but never PDF downloads (already compressed; gzip would waste CPU
+# and strip Content-Length).
+class JsonGZipMiddleware(GZipMiddleware):
+    async def __call__(self, scope, receive, send):
+        if scope.get("path", "").endswith("/download"):
+            await self.app(scope, receive, send)
+        else:
+            await super().__call__(scope, receive, send)
+
+
+app.add_middleware(JsonGZipMiddleware, minimum_size=1024, compresslevel=6)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Registration-Status-Token"],
 )
 
 # --------------------------------------------------
@@ -393,29 +470,42 @@ app.add_middleware(
 
 @app.middleware("http")
 async def check_upload_request_size(request: Request, call_next):
-    if (
-        request.method == "POST"
-        and request.url.path.endswith("/documents")
-    ):
-        content_length = request.headers.get("content-length")
+    content_length = request.headers.get("content-length")
 
-        if content_length:
-            try:
-                request_size = int(content_length)
-            except ValueError:
-                return JSONResponse(
-                    status_code=400,
-                    content={"detail": "Invalid Content-Length"},
-                )
+    if content_length:
+        try:
+            request_size = int(content_length)
+        except ValueError:
+            return JSONResponse(
+                status_code=400,
+                content={"detail": "Invalid Content-Length"},
+            )
 
-            # Allow additional multipart form overhead.
-            if request_size > MAX_FILE_SIZE + (1024 * 1024):
-                return JSONResponse(
-                    status_code=413,
-                    content={"detail": "Upload request is too large"},
-                )
+        is_upload = (
+            request.method == "POST"
+            and request.url.path.endswith("/documents")
+        )
+        # Uploads: 10 MB file + multipart overhead. Everything else
+        # is small JSON; cap it so bodies can't be used to fill memory.
+        limit = MAX_FILE_SIZE + (1024 * 1024) if is_upload else 64 * 1024
 
-    return await call_next(request)
+        if request_size > limit:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "Request is too large"},
+            )
+
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault(
+        "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+    )
+    # API responses contain personal data / tokens: never cache them.
+    if not request.url.path.startswith(("/docs", "/redoc", "/openapi.json")):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 
 # --------------------------------------------------
@@ -430,9 +520,25 @@ def home():
     }
 
 
+@app.get("/wake")
+def wake():
+    """Lightweight wake-up ping (no database) so a sleeping free-tier
+    instance starts while the user is still typing on login/register."""
+    return {"status": "ok"}
+
+
 @app.get("/health")
-def health_check():
-    return {"status": "healthy"}
+def health_check(db: Session = Depends(get_db)):
+    """Liveness + database reachability (use as Render health check)."""
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        logger.exception("Health check: database unreachable")
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unhealthy", "database": "unreachable"},
+        )
+    return {"status": "healthy", "database": "ok", "version": app.version}
 
 
 # --------------------------------------------------
@@ -519,7 +625,7 @@ def get_contractor_dashboard_stats(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_contractor),
 ):
-    today = date.today()
+    today = india_today()
     next_30_days = today + timedelta(days=30)
 
     stats = db.query(
@@ -565,6 +671,16 @@ def get_contractor_dashboard_stats(
             ),
             0,
         ).label("valid_documents"),
+
+        func.coalesce(
+            func.sum(
+                case(
+                    (models.Document.expiry_date.is_(None), 1),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("no_expiry_documents"),
     ).filter(
         models.Document.contractor_id == current_user.contractor_id
     ).one()
@@ -574,6 +690,9 @@ def get_contractor_dashboard_stats(
         "expiring_soon": stats.expiring_soon,
         "valid_documents": stats.valid_documents,
         "expired_documents": stats.expired_documents,
+        # Documents with no expiry date are in the total but in no
+        # expiry bucket; report them so the numbers reconcile.
+        "no_expiry_documents": stats.no_expiry_documents,
     }
 
 
@@ -604,15 +723,32 @@ def get_contractor_recent_documents(
 # REGISTRATION
 # --------------------------------------------------
 
+register_attempts = defaultdict(list)
+MAX_REGISTER_ATTEMPTS_PER_HOUR = 5
+
+
 @app.post("/register", status_code=201)
 def register_contractor(
     user_data: schemas.UserRegister,
+    request: Request,
     db: Session = Depends(get_db),
 ):
+    # Public endpoint: cap account-creation spam per IP.
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    attempts = register_attempts[client_ip]
+    attempts[:] = [t for t in attempts if now - t < 3600]
+    if len(attempts) >= MAX_REGISTER_ATTEMPTS_PER_HOUR:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many registration attempts. Please try again later.",
+        )
+    attempts.append(now)
+
     email = str(user_data.email).strip().lower()
 
     existing_user = db.query(models.User).filter(
-        func.lower(models.User.email) == email
+        func.lower(func.trim(models.User.email)) == email
     ).first()
 
     if existing_user:
@@ -622,7 +758,7 @@ def register_contractor(
         )
 
     existing_contractor = db.query(models.Contractor).filter(
-        func.lower(models.Contractor.email) == email
+        func.lower(func.trim(models.Contractor.email)) == email
     ).first()
 
     if existing_contractor:
@@ -679,8 +815,16 @@ def register_contractor(
 
 # --------------------------------------------------
 @app.get("/registration-status")
-def get_registration_status(token: str, db: Session = Depends(get_db)):
-    payload = verify_registration_status_token(token)
+def get_registration_status(
+    token: str | None = None,
+    x_registration_status_token: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+):
+    # Prefer the header: query strings end up in server/proxy logs.
+    # The ?token= form is kept only so older deployed frontends keep working.
+    payload = verify_registration_status_token(
+        x_registration_status_token or token or ""
+    )
     if not payload:
         raise HTTPException(status_code=401, detail="Registration status link is invalid or expired")
     try:
@@ -695,12 +839,9 @@ def get_registration_status(token: str, db: Session = Depends(get_db)):
     if not user:
         raise HTTPException(status_code=404, detail="Registration not found")
 
-    if user.status == "approved":
-        return {
-            "status": "approved",
-            "access_token": create_access_token({"sub": str(user.id), "role": "contractor"}),
-            "role": "contractor",
-        }
+    # Never mint an access token from the status token: it is a
+    # reusable 24h proof, so returning tokens would make it a
+    # passwordless login link. The user signs in normally.
     return {"status": user.status}
 
 
@@ -731,14 +872,28 @@ def login_user(
         login_blocked_until.pop(rate_key, None)
         login_attempts.pop(rate_key, None)
 
+    # Bound memory use of the in-process attempt tracker.
+    if len(login_attempts) > 10000:
+        for stale_key in [
+            key
+            for key, stamps in login_attempts.items()
+            if not stamps or current_time - stamps[-1] >= LOGIN_BLOCK_SECONDS
+        ]:
+            login_attempts.pop(stale_key, None)
+            login_blocked_until.pop(stale_key, None)
+
     user = db.query(models.User).filter(
-        func.lower(models.User.email) == email
+        func.lower(func.trim(models.User.email)) == email
     ).first()
 
-    if not user or not verify_password(
+    # Verify against a dummy hash when the user does not exist so the
+    # response time does not reveal whether an email is registered.
+    password_ok = verify_password(
         user_data.password,
-        user.hashed_password,
-    ):
+        user.hashed_password if user else _DUMMY_PASSWORD_HASH,
+    )
+
+    if not user or not password_ok:
         attempts = login_attempts[rate_key]
 
         # Keep only attempts within the blocking window.
@@ -784,11 +939,100 @@ def login_user(
 
 
 # --------------------------------------------------
+# CHANGE PASSWORD (signed-in user, own account only)
+# No password-reset flow: an admin setting a contractor's
+# password would know it and break account integrity.
+# --------------------------------------------------
+
+@app.post("/me/change-password")
+def change_my_password(
+    password_data: schemas.ChangePassword,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    client_ip = request.client.host if request.client else "unknown"
+    rate_key = f"{client_ip}:user:{current_user.id}"
+    current_time = time.monotonic()
+
+    blocked_until = change_password_blocked_until.get(rate_key)
+    if blocked_until and current_time < blocked_until:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many attempts. Please try again later.",
+        )
+    if blocked_until and current_time >= blocked_until:
+        change_password_blocked_until.pop(rate_key, None)
+        change_password_attempts.pop(rate_key, None)
+
+    # Bound memory use of the in-process attempt tracker.
+    if len(change_password_attempts) > 10000:
+        for stale_key in [
+            key
+            for key, stamps in change_password_attempts.items()
+            if not stamps or current_time - stamps[-1] >= LOGIN_BLOCK_SECONDS
+        ]:
+            change_password_attempts.pop(stale_key, None)
+            change_password_blocked_until.pop(stale_key, None)
+
+    if not verify_password(
+        password_data.current_password, current_user.hashed_password
+    ):
+        attempts = change_password_attempts[rate_key]
+        attempts[:] = [
+            attempt
+            for attempt in attempts
+            if current_time - attempt < LOGIN_BLOCK_SECONDS
+        ]
+        attempts.append(current_time)
+        if len(attempts) >= MAX_LOGIN_ATTEMPTS:
+            change_password_blocked_until[rate_key] = (
+                current_time + LOGIN_BLOCK_SECONDS
+            )
+        # 400, not 401: the session is valid, only the re-check
+        # failed, and the frontend treats 401 as session expiry.
+        raise HTTPException(
+            status_code=400,
+            detail="Current password is incorrect.",
+        )
+
+    if password_data.new_password == password_data.current_password:
+        raise HTTPException(
+            status_code=400,
+            detail="New password must be different from your current password.",
+        )
+
+    current_user.hashed_password = hash_password(password_data.new_password)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Password change failed for user id %s", current_user.id)
+        raise HTTPException(
+            status_code=500,
+            detail="Could not change password. Please try again.",
+        )
+
+    change_password_attempts.pop(rate_key, None)
+    change_password_blocked_until.pop(rate_key, None)
+    # Also clear any login lockout for this account's email.
+    login_attempts.pop(f"{client_ip}:{current_user.email.strip().lower()}", None)
+    login_blocked_until.pop(
+        f"{client_ip}:{current_user.email.strip().lower()}", None
+    )
+
+    return {"message": "Password changed successfully."}
+
+
+# --------------------------------------------------
 # ADMIN: PENDING CONTRACTORS
 # --------------------------------------------------
 
 @app.get("/admin/pending-contractors")
 def get_pending_contractors(
+    response: Response,
+    limit: int = Query(500, ge=1, le=1000),
+    offset: int = Query(0, ge=0, le=100000),
     db: Session = Depends(get_db),
     current_admin: models.User = Depends(get_current_admin),
 ):
@@ -803,7 +1047,9 @@ def get_pending_contractors(
         models.User.status == "pending",
     ).order_by(
         models.User.id.desc()
-    ).all()
+    )
+    response.headers["X-Total-Count"] = str(query.count())
+    results = query.offset(offset).limit(limit).all()
 
     return [
         {
@@ -897,7 +1143,7 @@ def create_contractor(
         existing_contractor = db.query(
             models.Contractor
         ).filter(
-            func.lower(models.Contractor.email) == email
+            func.lower(func.trim(models.Contractor.email)) == email
         ).first()
 
         if existing_contractor:
@@ -908,7 +1154,7 @@ def create_contractor(
 
         # Check existing user accounts.
         existing_user = db.query(models.User).filter(
-            func.lower(models.User.email) == email
+            func.lower(func.trim(models.User.email)) == email
         ).first()
 
         if existing_user:
@@ -946,9 +1192,11 @@ def create_contractor(
     response_model=list[schemas.ContractorResponse],
 )
 def get_contractors(
-    name: str | None = None,
-    company_name: str | None = None,
-    service_type: str | None = None,
+    name: str | None = Query(default=None, max_length=100),
+    company_name: str | None = Query(default=None, max_length=100),
+    service_type: str | None = Query(default=None, max_length=100),
+    limit: int = Query(500, ge=1, le=1000),
+    offset: int = Query(0, ge=0, le=100000),
     db: Session = Depends(get_db),
     current_admin: models.User = Depends(get_current_admin),
 ):
@@ -965,26 +1213,31 @@ def get_contractors(
             )
         )
     )
-    if name:
-        query = query.filter(
-            models.Contractor.name.ilike(f"%{name.strip()}%")
+    def like_pattern(term):
+        escaped = (
+            term.strip()
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
         )
+        return f"%{escaped}%" if escaped else None
 
-    if company_name:
-        query = query.filter(
-            models.Contractor.company_name.ilike(
-                f"%{company_name.strip()}%"
-            )
-        )
+    for term, column in (
+        (name, models.Contractor.name),
+        (company_name, models.Contractor.company_name),
+        (service_type, models.Contractor.service_type),
+    ):
+        if term:
+            pattern = like_pattern(term)
+            if pattern:
+                query = query.filter(column.ilike(pattern, escape="\\"))
 
-    if service_type:
-        query = query.filter(
-            models.Contractor.service_type.ilike(
-                f"%{service_type.strip()}%"
-            )
-        )
-
-    return query.order_by(models.Contractor.id.desc()).all()
+    return (
+        query.order_by(models.Contractor.id.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
 
 
 @app.get(
@@ -1142,7 +1395,7 @@ def delete_contractor(
 
     if storage_paths:
         try:
-            supabase.storage.from_(STORAGE_BUCKET).remove(storage_paths)
+            get_supabase().storage.from_(STORAGE_BUCKET).remove(storage_paths)
         except Exception:
             logger.exception("Contractor deleted but Storage cleanup failed")
 
@@ -1232,7 +1485,21 @@ def upload_document(
     try:
         pdf_reader = PdfReader(BytesIO(file_content), strict=True)
 
-        if len(pdf_reader.pages) == 0:
+        if pdf_reader.is_encrypted:
+            raise HTTPException(
+                status_code=400,
+                detail="Password-protected PDFs are not allowed",
+            )
+
+        page_count = len(pdf_reader.pages)
+
+        if page_count > 500:
+            raise HTTPException(
+                status_code=400,
+                detail="PDF must not contain more than 500 pages",
+            )
+
+        if page_count == 0:
             raise HTTPException(
                 status_code=400,
                 detail="PDF must contain at least one page",
@@ -1247,10 +1514,11 @@ def upload_document(
     )
     unique_filename = f"{uuid4().hex}.pdf"
     storage_uploaded = False
+    committed = False
 
     try:
         # Upload PDF to private Supabase Storage.
-        supabase.storage.from_(STORAGE_BUCKET).upload(
+        get_supabase().storage.from_(STORAGE_BUCKET).upload(
             path=unique_filename,
             file=file_content,
             file_options={
@@ -1265,21 +1533,25 @@ def upload_document(
             document_name=document_name,
             file_name=unique_filename,
             file_path=unique_filename,
-            upload_date=date.today(),
+            upload_date=india_today(),
             expiry_date=expiry_date,
         )
 
         db.add(new_document)
         db.commit()
-        db.refresh(new_document)
+        committed = True
 
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception:
         db.rollback()
 
-        # Remove Storage object if database save fails.
-        if storage_uploaded:
+        # Remove Storage object only if the database save failed;
+        # never delete the file for a committed document row.
+        if storage_uploaded and not committed:
             try:
-                supabase.storage.from_(STORAGE_BUCKET).remove(
+                get_supabase().storage.from_(STORAGE_BUCKET).remove(
                     [unique_filename]
                 )
             except Exception:
@@ -1307,6 +1579,9 @@ def upload_document(
 )
 def get_documents(
     contractor_id: int,
+    response: Response,
+    limit: int = Query(1000, ge=1, le=1000),
+    offset: int = Query(0, ge=0, le=100000),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
@@ -1332,11 +1607,13 @@ def get_documents(
             detail="Contractor not found",
         )
 
-    return db.query(models.Document).filter(
+    query = db.query(models.Document).filter(
         models.Document.contractor_id == contractor_id
-    ).order_by(
+    )
+    response.headers["X-Total-Count"] = str(query.count())
+    return query.order_by(
         models.Document.id.desc()
-    ).all()
+    ).offset(offset).limit(limit).all()
 
 
 # --------------------------------------------------
@@ -1349,9 +1626,19 @@ def download_document(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    document = db.query(models.Document).filter(
+    if current_user.role not in ("admin", "contractor"):
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    query = db.query(models.Document).filter(
         models.Document.id == document_id
-    ).first()
+    )
+    if current_user.role == "contractor":
+        # Scope the query so other contractors' document IDs are
+        # indistinguishable from non-existent ones (uniform 404).
+        query = query.filter(
+            models.Document.contractor_id == current_user.contractor_id
+        )
+    document = query.first()
 
     if not document:
         raise HTTPException(
@@ -1359,20 +1646,8 @@ def download_document(
             detail="Document not found",
         )
 
-    if current_user.role == "contractor":
-        if current_user.contractor_id != document.contractor_id:
-            raise HTTPException(
-                status_code=403,
-                detail="You can only download your own documents",
-            )
-    elif current_user.role != "admin":
-        raise HTTPException(
-            status_code=403,
-            detail="Access denied",
-        )
-
     try:
-        file_content = supabase.storage.from_(STORAGE_BUCKET).download(
+        file_content = get_supabase().storage.from_(STORAGE_BUCKET).download(
             document.file_path
         )
 
@@ -1382,16 +1657,22 @@ def download_document(
             headers={
                 "Content-Disposition": (
                     f'attachment; filename="{document.file_name}"'
-                )
+                ),
+                "Content-Length": str(len(file_content)),
+                "X-Content-Type-Options": "nosniff",
             },
         )
 
+    except HTTPException:
+        raise
     except Exception:
         logger.exception("Document download from Supabase failed")
 
+        # Storage failure is not "file gone": surface it as 502 so
+        # outages are distinguishable from missing files.
         raise HTTPException(
-            status_code=404,
-            detail="File not found in Storage",
+            status_code=502,
+            detail="File storage is temporarily unavailable",
         )
 
 
@@ -1418,8 +1699,13 @@ def delete_document(
 
     storage_path = document.file_path
 
-    # First delete the database record.
+    # Delete notifications referencing the document first, otherwise
+    # the foreign key blocks deletion of any document that ever
+    # generated an expiry reminder.
     try:
+        db.query(models.Notification).filter(
+            models.Notification.document_id == document.id
+        ).delete(synchronize_session=False)
         db.delete(document)
         db.commit()
 
@@ -1434,7 +1720,7 @@ def delete_document(
 
     # Then remove the file from Supabase Storage.
     try:
-        supabase.storage.from_(STORAGE_BUCKET).remove(
+        get_supabase().storage.from_(STORAGE_BUCKET).remove(
             [storage_path]
         )
 
@@ -1474,8 +1760,12 @@ def update_document_expiry(
     document.expiry_date = expiry_date
 
     try:
+        # Old reminders were for the old date; clearing them lets
+        # fresh reminders generate for the new expiry date.
+        db.query(models.Notification).filter(
+            models.Notification.document_id == document.id
+        ).delete(synchronize_session=False)
         db.commit()
-        db.refresh(document)
     except Exception:
         db.rollback()
         logger.exception("Document expiry update failed")
@@ -1500,7 +1790,7 @@ def get_dashboard_stats(
     db: Session = Depends(get_db),
     current_admin: models.User = Depends(get_current_admin),
 ):
-    today = date.today()
+    today = india_today()
     next_30_days = today + timedelta(days=30)
 
     total_contractors = (
@@ -1561,6 +1851,29 @@ def get_dashboard_stats(
             ),
             0,
         ).label("valid_documents"),
+
+        func.coalesce(
+            func.sum(
+                case(
+                    (models.Document.expiry_date.is_(None), 1),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("no_expiry_documents"),
+    ).join(
+        models.Contractor,
+        models.Contractor.id == models.Document.contractor_id,
+    ).outerjoin(
+        models.User,
+        models.User.contractor_id == models.Contractor.id,
+    ).filter(
+        # Match total_contractors scope: documents of pending or
+        # rejected registrations are not counted until approved.
+        or_(
+            models.User.id.is_(None),
+            models.User.status == "approved",
+        )
     ).one()
 
     return {
@@ -1569,6 +1882,7 @@ def get_dashboard_stats(
         "expiring_soon": stats.expiring_soon,
         "valid_documents": stats.valid_documents,
         "expired_documents": stats.expired_documents,
+        "no_expiry_documents": stats.no_expiry_documents,
     }
 
 
@@ -1642,6 +1956,9 @@ def get_recent_documents(
 
 @app.get("/documents")
 def get_all_documents(
+    response: Response,
+    limit: int = Query(1000, ge=1, le=1000),
+    offset: int = Query(0, ge=0, le=100000),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
@@ -1671,9 +1988,10 @@ def get_all_documents(
             detail="Access denied",
         )
 
+    response.headers["X-Total-Count"] = str(query.count())
     results = query.order_by(
         models.Document.id.desc()
-    ).all()
+    ).offset(offset).limit(limit).all()
 
     return [
         {
@@ -1696,10 +2014,13 @@ def get_all_documents(
 
 @app.get("/documents/expiry-status")
 def get_expiry_status(
+    response: Response,
+    limit: int = Query(1000, ge=1, le=1000),
+    offset: int = Query(0, ge=0, le=100000),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    today = date.today()
+    today = india_today()
     next_30_days = today + timedelta(days=30)
 
     query = db.query(
@@ -1730,9 +2051,11 @@ def get_expiry_status(
             detail="Access denied",
         )
 
+    response.headers["X-Total-Count"] = str(query.count())
     results = query.order_by(
-        models.Document.expiry_date.asc()
-    ).all()
+        models.Document.expiry_date.asc(),
+        models.Document.id.asc(),
+    ).offset(offset).limit(limit).all()
 
     expired = []
     expiring_soon = []

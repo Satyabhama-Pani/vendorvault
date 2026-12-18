@@ -13,8 +13,18 @@
         service: document.getElementById("profile-service")
     };
 
+    const passwordForm = document.getElementById("change-password-form");
+    const passwordMessage = document.getElementById("password-form-message");
+    const changePasswordButton = document.getElementById("change-password-btn");
+    const passwordFields = {
+        current: document.getElementById("current-password"),
+        next: document.getElementById("new-password"),
+        confirm: document.getElementById("confirm-password")
+    };
+
     let originalContractorProfile = null;
     let isSaving = false;
+    let isChangingPassword = false;
 
     function showToastMessage(message, type = "success") {
         if (typeof window.showToast === "function") {
@@ -165,6 +175,88 @@
         }
     }
 
+    function setPasswordMessage(message, isError = false) {
+        if (!passwordMessage) return;
+
+        passwordMessage.textContent = message;
+        passwordMessage.classList.toggle("error", isError);
+    }
+
+    async function handlePasswordSubmit(event) {
+        event.preventDefault();
+
+        if (isChangingPassword) return;
+
+        const currentPassword = passwordFields.current.value;
+        const newPassword = passwordFields.next.value;
+        const confirmPassword = passwordFields.confirm.value;
+
+        if (!currentPassword) {
+            setPasswordMessage("Enter your current password.", true);
+            passwordFields.current.focus();
+            return;
+        }
+
+        if (newPassword.length < 8 || newPassword.length > 128) {
+            setPasswordMessage("New password must be 8 to 128 characters.", true);
+            passwordFields.next.focus();
+            return;
+        }
+
+        if (newPassword === currentPassword) {
+            setPasswordMessage(
+                "New password must be different from your current password.",
+                true
+            );
+            passwordFields.next.focus();
+            return;
+        }
+
+        if (newPassword !== confirmPassword) {
+            setPasswordMessage("New passwords do not match.", true);
+            passwordFields.confirm.focus();
+            return;
+        }
+
+        isChangingPassword = true;
+        changePasswordButton.disabled = true;
+        changePasswordButton.textContent = "Changing...";
+        setPasswordMessage("");
+
+        try {
+            await contractorApiRequest("/me/change-password", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    current_password: currentPassword,
+                    new_password: newPassword
+                })
+            });
+
+            passwordForm.reset();
+            setPasswordMessage("Your password has been changed successfully.");
+            showToastMessage("Password changed successfully.");
+
+        } catch (error) {
+            // Never log the submitted passwords; message only.
+            setPasswordMessage(
+                error.message || "Unable to change password.",
+                true
+            );
+            showToastMessage(
+                error.message || "Unable to change password.",
+                "error"
+            );
+
+        } finally {
+            isChangingPassword = false;
+            changePasswordButton.disabled = false;
+            changePasswordButton.textContent = "Change Password";
+        }
+    }
+
     function initialize() {
         if (
             !contractorProfileForm ||
@@ -179,6 +271,17 @@
         }
 
         contractorProfileForm.addEventListener("submit", handleProfileSubmit);
+
+        if (
+            passwordForm &&
+            changePasswordButton &&
+            passwordFields.current &&
+            passwordFields.next &&
+            passwordFields.confirm
+        ) {
+            passwordForm.addEventListener("submit", handlePasswordSubmit);
+        }
+
         loadContractorProfile();
     }
 

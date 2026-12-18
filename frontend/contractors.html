@@ -12,8 +12,14 @@
     <meta name="theme-color" content="#111827">
 
     <title>Contractors | VendorVault</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://vendorvault-api.onrender.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
 
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/sidebar.js"></script>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
 
@@ -26,7 +32,7 @@
 
         <!-- Sidebar -->
         
-<aside class="sidebar">
+<aside class="sidebar" id="app-sidebar">
 
     <div class="logo">
         <span class="logo-mark">V</span>
@@ -36,7 +42,7 @@
     <nav class="sidebar-nav" aria-label="Main navigation">
 
         <a href="index.html" class="nav-link">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="3" width="7" height="9" rx="1"/>
                 <rect x="14" y="3" width="7" height="5" rx="1"/>
                 <rect x="14" y="12" width="7" height="9" rx="1"/>
@@ -46,7 +52,7 @@
         </a>
 
         <a href="contractors.html" class="nav-link active" aria-current="page">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
                 <circle cx="9" cy="7" r="4"/>
                 <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
@@ -56,7 +62,7 @@
         </a>
 
         <a href="documents.html" class="nav-link">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                 <path d="M14 2v6h6"/>
                 <path d="M8 13h8M8 17h8"/>
@@ -65,7 +71,7 @@
         </a>
 
         <a href="expiry.html" class="nav-link">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="10"/>
                 <path d="M12 6v6l4 2"/>
             </svg>
@@ -82,7 +88,7 @@
                     aria-label="Log out of VendorVault"
                     title="Logout"
                 >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
                         <path d="M16 17l5-5-5-5"/>
                         <path d="M21 12H9"/>
@@ -100,10 +106,11 @@
             <!-- Topbar -->
            
 <header class="topbar">
+            <button type="button" class="sidebar-toggle" aria-label="Open navigation menu" aria-expanded="true" aria-controls="app-sidebar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 
     <div class="page-heading">
         <h1>Contractors</h1>
-        <p>Manage and monitor your contractors.</p>
+        <p>Approvals and contractor records, in one place.</p>
     </div>
 
     <div class="user-profile">
@@ -126,7 +133,7 @@
     <div class="section-header">
         <div>
             <h2>Pending Approvals</h2>
-            <p>Review and approve new contractor registrations.</p>
+            <p>Nobody gets access until you approve them here.</p>
         </div>
 
         <span id="pending-contractors-count">
@@ -139,12 +146,12 @@
         <table class="data-table">
             <thead>
                 <tr>
-                    <th>Contractor</th>
-                    <th>Company</th>
-                    <th>Email</th>
-                    <th>Phone</th>
-                    <th>Service Type</th>
-                    <th>Action</th>
+                    <th scope="col">Contractor</th>
+                    <th scope="col">Company</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Phone</th>
+                    <th scope="col">Service Type</th>
+                    <th scope="col">Action</th>
                 </tr>
             </thead>
 
@@ -166,10 +173,10 @@
 
     <div>
         <h2>All Contractors</h2>
-        <p>View and manage your registered contractors.</p>
+        <p>Every approved contractor and their company details.</p>
     </div>
 
-    <button class="primary-btn" id="add-contractor-btn">
+    <button type="button" class="primary-btn" id="add-contractor-btn">
         + Add Contractor
     </button>
 
@@ -180,17 +187,7 @@
 <div class="table-toolbar">
 
     <div class="search-wrapper">
-        <svg
-            class="search-icon"
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-        >
+        <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7"></circle>
             <path d="m20 20-4-4"></path>
         </svg>
@@ -216,13 +213,13 @@
 
                         <thead>
                             <tr>
-                                <th>ID</th>
-                                <th>Contractor</th>
-                                <th>Company</th>
-                                <th>Email</th>
-                                <th>Phone</th>
-                                <th>Service Type</th>
-                                <th>Actions</th>
+                                <th scope="col">ID</th>
+                                <th scope="col">Contractor</th>
+                                <th scope="col">Company</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Phone</th>
+                                <th scope="col">Service Type</th>
+                                <th scope="col">Actions</th>
                             </tr>
                         </thead>
 
@@ -250,7 +247,7 @@
 <!-- Add Contractor Modal -->
 <div class="modal-overlay" id="contractor-modal" aria-hidden="true">
 
-    <div class="modal-container">
+    <div class="modal-container" role="dialog" aria-modal="true" aria-labelledby="modal-title">
 
         <div class="modal-header">
     <div>
@@ -272,14 +269,14 @@
 
             <div class="form-group">
                 <label for="contractor-name">Full Name *</label>
-                <input type="text" id="contractor-name"
+                <input type="text" id="contractor-name" autocomplete="name"
                     name="name" minlength="2" maxlength="100"
                     placeholder="Enter full name" required>
             </div>
 
             <div class="form-group">
                 <label for="company-name">Company Name</label>
-                <input type="text" id="company-name"
+                <input type="text" id="company-name" autocomplete="organization"
                     name="company_name" maxlength="150"
                     placeholder="Enter company name">
             </div>
@@ -288,13 +285,13 @@
 
                 <div class="form-group">
                     <label for="contractor-email">Email</label>
-                    <input type="email" id="contractor-email"
+                    <input type="email" id="contractor-email" autocomplete="email" maxlength="150"
                         name="email" placeholder="name@example.com">
                 </div>
 
                 <div class="form-group">
                     <label for="contractor-phone">Phone</label>
-                    <input type="tel" id="contractor-phone"
+                    <input type="tel" id="contractor-phone" autocomplete="tel" inputmode="numeric"
                         name="phone" pattern="[0-9]{10,15}"
                         maxlength="15" placeholder="10-15 digits">
                 </div>

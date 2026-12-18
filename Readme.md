@@ -4,7 +4,7 @@ VendorVault is a web-based contractor document management system designed to org
 
 It helps administrators manage contractor accounts, review registrations, maintain document records, monitor expiry dates, and manage document-related notifications. Contractors can access their own dashboard and manage their documents through a separate interface.
 
-**🚀 Project Status:** Core Features Implemented – Deployment Pending
+**🚀 Project Status:** Deployed — frontend on Netlify, backend on Render, database & file storage on Supabase
 
 ---
 
@@ -191,10 +191,16 @@ Create a `.env` file in the project root and configure the required variables:
 
 ```env
 DATABASE_URL=your_database_connection_string
+SECRET_KEY=a_long_random_string_at_least_32_characters
 SUPABASE_URL=your_supabase_project_url
 SUPABASE_SECRET_KEY=your_supabase_secret_key
 FRONTEND_ORIGINS=http://127.0.0.1:5500,http://localhost:5500
 ```
+
+See `.env.example`. `SECRET_KEY` is required — the backend refuses to
+start without it. The frontend automatically uses a local backend
+(`http://127.0.0.1:8000`) when served from localhost, and the deployed
+Render API otherwise (see `frontend/js/config.js`).
 
 Use your own Supabase credentials. Never upload `.env` or secret keys to GitHub.
 
@@ -226,7 +232,9 @@ http://127.0.0.1:5500
 
 ### Step 9: Access API Documentation
 
-Open the following URL:
+API docs are disabled by default (they list every endpoint publicly).
+For local development, set `ENABLE_API_DOCS=1` in `.env`, restart the
+backend, then open:
 
 ```text
 http://127.0.0.1:8000/docs
@@ -297,15 +305,41 @@ http://127.0.0.1:8000/docs
 - Integrate cloud database and file storage services.
 - Develop a functional frontend using HTML, CSS, and JavaScript.
 
-## 🔮 11. Future Improvements
+## 🚀 11. Deployment (Netlify + Render + Supabase)
 
-- Deploy the application for public access.
+| Piece | Service | Notes |
+|---|---|---|
+| Frontend (`frontend/`) | Netlify — https://vendorvault-app.netlify.app | Publish directory: `frontend`. No build command. `frontend/_headers` adds security + caching headers automatically. |
+| Backend (`app/`) | Render (Web Service) — https://vendorvault-api.onrender.com | Build: `pip install -r requirements.txt` · Start: `uvicorn app.main:app --host 0.0.0.0 --port $PORT` · Health check path: `/health` |
+| Database + PDF storage | Supabase | PostgreSQL via `DATABASE_URL`; private Storage bucket named `uploads`. |
+
+Render environment variables (names only): `DATABASE_URL`, `SECRET_KEY`,
+`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, and `FRONTEND_ORIGINS` set to
+exactly `https://vendorvault-app.netlify.app` (no trailing slash;
+comma-separate multiple origins; `*` is rejected).
+If the Render URL changes, update `PRODUCTION_API_BASE_URL` in
+`frontend/js/config.js` and redeploy the frontend.
+Run `alembic upgrade head` against the Supabase database when models change
+(the `b7c4d9a21f03` migration only adds query indexes — safe to run once,
+before or after deploying the backend).
+
+### Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests/ -q
+```
+
+Tests use a throwaway SQLite database and need no Supabase credentials.
+
+## 🔮 12. Future Improvements
+
 - Add automated email notifications.
-- Improve automated testing and test coverage.
+- Expand automated test coverage.
 - Add additional reporting and document management capabilities.
 - Improve backup and recovery procedures.
 
-## 👨‍💻 12. Developer
+## 👨‍💻 13. Developer
 **Name:** Satyabhama Pani
 
 **GitHub:** [Satyabhama-Pani](https://github.com/Satyabhama-Pani)
@@ -318,7 +352,8 @@ http://127.0.0.1:8000/docs
 
 The core application features have been implemented, including authentication, contractor registration approval, contractor management, document management, expiry tracking, and in-app notifications.
 
-The project is currently undergoing final documentation and deployment preparation.
+The application is deployed: frontend on Netlify, backend on Render,
+and database/file storage on Supabase.
 
 ---
 

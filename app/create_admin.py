@@ -22,6 +22,10 @@ def create_admin():
         print("Please enter a valid email address.")
         return
 
+    if len(email) > 150:
+        print("Email must be at most 150 characters.")
+        return
+
     password = getpass("Admin password: ")
     confirm_password = getpass("Confirm password: ")
 
@@ -29,14 +33,14 @@ def create_admin():
         print("Passwords do not match.")
         return
 
-    if len(password) < 8:
-        print("Password must be at least 8 characters.")
+    if len(password) < 8 or len(password) > 128:
+        print("Password must be between 8 and 128 characters.")
         return
 
     try:
         with Session(engine) as db:
             existing_user = db.query(models.User).filter(
-                func.lower(models.User.email) == email
+                func.lower(func.trim(models.User.email)) == email
             ).first()
 
             if existing_user:

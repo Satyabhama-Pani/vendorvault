@@ -10,7 +10,7 @@
     let checking = false;
 
     if (!statusToken) {
-        statusDetail.textContent =
+        if (statusDetail) statusDetail.textContent =
             "This registration status session is unavailable. Please return to login and sign in after approval.";
         return;
     }
@@ -20,10 +20,26 @@
         checking = true;
 
         try {
+            // Token goes in a header, not the URL, so it does not end
+            // up in server/proxy access logs.
             const response = await fetch(
-                `${API_BASE_URL}/registration-status?token=${encodeURIComponent(statusToken)}`,
-                { method: "GET", cache: "no-store" }
+                `${API_BASE_URL}/registration-status`,
+                {
+                    method: "GET",
+                    cache: "no-store",
+                    headers: { "X-Registration-Status-Token": statusToken }
+                }
             );
+
+            if (response.status === 401 || response.status === 404) {
+                // Token invalid/expired: polling will never succeed.
+                window.clearInterval(pollTimer);
+                sessionStorage.removeItem("registration_status_token");
+                if (statusDetail) statusDetail.textContent =
+                    "This registration status session is unavailable. " +
+                    "Please return to sign in after approval.";
+                return;
+            }
 
             const data = await response.json();
 
@@ -32,26 +48,29 @@
             }
 
             if (data.status === "approved") {
-                if (!data.access_token || data.role !== "contractor") {
-                    throw new Error("Invalid approval response.");
-                }
-
-                sessionStorage.setItem("access_token", data.access_token);
-                sessionStorage.setItem("user_role", "contractor");
+                // The status token never mints a session; the user
+                // signs in with their password (safer).
+                window.clearInterval(pollTimer);
                 sessionStorage.removeItem("registration_status_token");
 
-                statusLabel.textContent = "Approved";
-                statusIcon.textContent = "✓";
-                statusMessage.textContent = "Your account has been approved.";
-                statusDetail.textContent = "Redirecting to your Contractor Dashboard...";
-                window.location.replace("contractor-dashboard.html");
+                if (statusLabel) statusLabel.textContent = "Approved";
+                if (statusIcon) statusIcon.textContent = "✓";
+                if (statusMessage) statusMessage.textContent = "Your account has been approved.";
+                if (statusDetail) statusDetail.textContent =
+                    "Redirecting to sign in — use the email and password you registered with.";
+                window.setTimeout(function () {
+                    window.location.replace("login.html");
+                }, 1500);
                 return;
             }
 
             if (data.status === "rejected") {
-                statusLabel.textContent = "Not Approved";
-                statusMessage.textContent = "Your registration was not approved.";
-                statusDetail.textContent = "Please contact the administrator for more information.";
+                // Terminal state: stop polling and drop the token.
+                window.clearInterval(pollTimer);
+                sessionStorage.removeItem("registration_status_token");
+                if (statusLabel) statusLabel.textContent = "Not Approved";
+                if (statusMessage) statusMessage.textContent = "Your registration was not approved.";
+                if (statusDetail) statusDetail.textContent = "Please contact the administrator for more information.";
                 return;
             }
 
@@ -67,5 +86,5 @@
     }
 
     checkApprovalStatus();
-    window.setInterval(checkApprovalStatus, 5000);
+    const pollTimer = window.setInterval(checkApprovalStatus, 5000);
 })();

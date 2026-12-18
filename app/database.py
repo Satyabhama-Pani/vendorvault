@@ -15,7 +15,15 @@ DATABASE_PATH = BASE_DIR / "vendorvault.db"
 DEFAULT_DATABASE_URL = f"sqlite:///{DATABASE_PATH.as_posix()}"
 
 # Use environment database URL when provided
-DATABASE_URL = os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL)
+_database_url_env = os.getenv("DATABASE_URL")
+if not _database_url_env and os.getenv("ALLOW_LOCAL_SQLITE") != "1":
+    # Fail closed like SECRET_KEY: silently using an ephemeral local
+    # SQLite file in production would look healthy while losing data.
+    raise RuntimeError(
+        "DATABASE_URL is missing. Set it, or set ALLOW_LOCAL_SQLITE=1 "
+        "for local development only."
+    )
+DATABASE_URL = _database_url_env or DEFAULT_DATABASE_URL
 
 # Normalize PostgreSQL URLs supplied by hosting providers
 if DATABASE_URL.startswith("postgres://"):
@@ -32,7 +40,11 @@ if DATABASE_URL.startswith("sqlite"):
         connect_args={"check_same_thread": False}
     )
 else:
-    engine = create_engine(DATABASE_URL)
+    engine = create_engine(
+        DATABASE_URL,
+        pool_pre_ping=True,
+        pool_recycle=1800,
+    )
 
 
 # Enable foreign keys only for SQLite
@@ -48,6 +60,9 @@ if DATABASE_URL.startswith("sqlite"):
 SessionLocal = sessionmaker(
     autocommit=False,
     autoflush=False,
+    # Objects stay usable after commit, so endpoints don't need a
+    # refresh that could fail after the change already persisted.
+    expire_on_commit=False,
     bind=engine
 )
 

@@ -144,7 +144,7 @@
         renderContractorDocuments(filtered);
     }
 
-    async function loadContractorDocuments() {
+    async function loadContractorDocuments(refreshDocumentsOnly = false) {
         if (documentsBody) {
             documentsBody.innerHTML = `
                 <tr>
@@ -156,45 +156,50 @@
         }
 
         try {
-            const [profileResult, documentsResult] = await Promise.all([
-                contractorApiRequest("/contractor/me"),
-                contractorApiRequest("/documents")
-            ]);
+            // Profile and documents fail independently: a profile
+            // error must not hide documents, and vice versa.
+            const [profileResult, documentsResult] =
+                await Promise.allSettled([
+                    refreshDocumentsOnly && currentContractorId
+                        ? Promise.resolve(null)
+                        : contractorApiRequest("/contractor/me"),
+                    contractorApiRequest("/documents")
+                ]);
 
-            const profile = profileResult.data;
-            const documents = documentsResult.data;
+            if (profileResult.status === "fulfilled" && profileResult.value) {
+                const profile = profileResult.value.data;
 
-            if (!isValidObject(profile)) {
-                throw new Error("Invalid contractor profile received.");
+                if (isValidObject(profile)) {
+                    const contractorId = Number(profile.id);
+                    if (Number.isSafeInteger(contractorId) && contractorId > 0) {
+                        currentContractorId = contractorId;
+                    }
+                    const name = String(profile.name || "Contractor").trim() || "Contractor";
+                    const headerName = document.getElementById("contractor-header-name");
+                    const avatar = document.getElementById("contractor-avatar");
+                    if (headerName) headerName.textContent = name;
+                    if (avatar) avatar.textContent = name.charAt(0).toUpperCase();
+                }
+            } else if (profileResult.status === "rejected") {
+                console.error("Contractor profile loading error:", profileResult.reason);
             }
+
+            if (documentsResult.status === "rejected") {
+                throw documentsResult.reason;
+            }
+
+            const documents = documentsResult.value.data;
 
             if (!Array.isArray(documents)) {
                 throw new Error("Invalid documents data received.");
             }
 
-            const contractorId = Number(profile.id);
-
-            if (!Number.isSafeInteger(contractorId) || contractorId <= 0) {
-                throw new Error("Invalid contractor profile ID.");
-            }
-
-            currentContractorId = contractorId;
             contractorDocuments = documents;
-
-            const name = String(profile.name || "Contractor").trim() || "Contractor";
-
-            const headerName = document.getElementById("contractor-header-name");
-            const avatar = document.getElementById("contractor-avatar");
-
-            if (headerName) headerName.textContent = name;
-            if (avatar) avatar.textContent = name.charAt(0).toUpperCase();
-
             filterContractorDocuments();
 
         } catch (error) {
             console.error("Contractor documents loading error:", error);
 
-            currentContractorId = null;
             contractorDocuments = [];
 
             showTableError(error.message || "Unable to load documents.");
@@ -282,7 +287,7 @@
             showUploadMessage("Document uploaded successfully.");
             notify("Document uploaded successfully.");
 
-            await loadContractorDocuments();
+            await loadContractorDocuments(true);
 
         } catch (error) {
             console.error("Contractor document upload error:", error);
@@ -370,7 +375,11 @@
             return;
         }
 
-        documentSearch.addEventListener("input", filterContractorDocuments);
+        let searchDebounce;
+        documentSearch.addEventListener("input", () => {
+            window.clearTimeout(searchDebounce);
+            searchDebounce = window.setTimeout(filterContractorDocuments, 120);
+        });
 
         uploadFileInput.addEventListener("change", () => {
             const file = uploadFileInput.files[0];

@@ -1,0 +1,26 @@
+# Netlify headers for the VendorVault frontend.
+# (Netlify serves this file automatically when it is in the publish directory.)
+#
+# Security: CSP is possible now that there are no inline scripts/styles.
+# connect-src allows only the deployed Render API (plus localhost for
+# completeness if this file is ever reused in local testing).
+# Caching: asset filenames are not fingerprinted, so CSS/JS get a
+# 1-day cache with stale-while-revalidate instead of immutable —
+# a redeploy is picked up within a day at worst, usually immediately
+# via revalidation. HTML always revalidates so new pages ship at once.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://vendorvault-api.onrender.com http://127.0.0.1:8000 http://localhost:8000; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: no-cache
+
+/css/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/js/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.svg
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800

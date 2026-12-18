@@ -4,123 +4,65 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="VendorVault account approval status">
+    <meta name="description" content="Your VendorVault contractor registration is awaiting admin approval.">
+    <meta name="theme-color" content="#111827">
     <title>Approval Pending | VendorVault</title>
 
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://vendorvault-api.onrender.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <link rel="stylesheet" href="css/style.css">
 
-    <style>
-        .auth-page {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 24px;
-            background: #f5f7fb;
-        }
-
-        .status-card {
-            width: 100%;
-            max-width: 440px;
-            padding: 40px 32px;
-            text-align: center;
-            background: #ffffff;
-            border: 1px solid #e5e7eb;
-            border-radius: 14px;
-            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
-        }
-
-        .status-icon {
-            width: 64px;
-            height: 64px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0 auto 22px;
-            border-radius: 50%;
-            background: #fff7e6;
-            color: #d97706;
-            font-size: 30px;
-        }
-
-        .status-card h1 {
-            color: #3563e9;
-            font-size: 27px;
-            margin-bottom: 12px;
-        }
-
-        .status-card h2 {
-            color: #111827;
-            font-size: 21px;
-            margin-bottom: 14px;
-        }
-
-        .status-card p {
-            color: #6b7280;
-            font-size: 14px;
-            line-height: 1.7;
-            margin-bottom: 16px;
-        }
-
-        .status-label {
-            display: inline-block;
-            padding: 8px 16px;
-            border-radius: 20px;
-            background: #fff7e6;
-            color: #b45309;
-            font-size: 13px;
-            font-weight: 600;
-            margin-bottom: 22px;
-        }
-
-        .login-link {
-            display: inline-block;
-            padding: 12px 24px;
-            border-radius: 8px;
-            background: #3563e9;
-            color: #ffffff;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: 600;
-        }
-
-        .login-link:hover {
-            background: #2851ca;
-        }
-    </style>
 </head>
 
 <body>
 
     <main class="auth-page">
+        <div class="auth-shell">
+            <aside class="auth-value" aria-label="What VendorVault solves">
+                <div class="auth-brand"><span class="logo-mark" aria-hidden="true">V</span><span>VendorVault</span></div>
+                <h1>Contractor documents, approvals and expiry dates, in one system.</h1>
+                <p class="auth-value-lead">VendorVault keeps each contractor's documents on record and flags expiry dates before they pass, instead of leaving them scattered across folders and inboxes.</p>
+                <ul class="auth-value-list">
+                    <li><strong>Documents on record</strong><span>Each contractor's PDFs stay linked to their record.</span></li>
+                    <li><strong>Approvals you can track</strong><span>Registrations wait for admin approval before a contractor can sign in.</span></li>
+                    <li><strong>Expiry tracking</strong><span>Valid, expiring-soon and expired documents are marked clearly.</span></li>
+                </ul>
+            </aside>
 
-        <section class="status-card">
+        <section class="status-card" aria-labelledby="pending-heading">
 
-            <div class="status-icon">⏳</div>
+            <div class="status-icon" aria-hidden="true">⏳</div>
 
-            <h1>VendorVault</h1>
-
-            <h2>Registration Submitted!</h2>
+            <h2 id="pending-heading">Registration submitted</h2>
 
             <span class="status-label">Pending Approval</span>
 
-            <p>
+            <p id="approval-status-message">
                 Your contractor registration has been submitted successfully.
                 Your account is currently awaiting administrator approval.
             </p>
 
-<p>
-    Once your account is approved, return to the login page
-    and sign in using your registered email and password.
-</p>
+            <p id="approval-status-detail" aria-live="polite">
+                Keep this page open — it checks automatically and takes
+                you to your dashboard as soon as you are approved.
+            </p>
+
+            <ol class="status-steps">
+                <li class="done"><span>1</span>Registration submitted</li>
+                <li class="current"><span>2</span>Admin reviews and approves</li>
+                <li><span>3</span>Upload documents, track expiry dates</li>
+            </ol>
 
             <a href="login.html" class="login-link">
-                Back to Login
+                Back to sign in
             </a>
 
         </section>
-
+        </div>
     </main>
 
     <script src="js/config.js"></script>
