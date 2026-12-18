@@ -417,3 +417,186 @@ def test_wake_endpoint_no_db():
     response = client.get("/wake")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_database_url_loaded_from_project_dotenv():
+    """Local run: DATABASE_URL only in project .env must be picked up.
+
+    database.py is imported before security.py's load_dotenv(), so it
+    must load the project .env itself. Runs in a subprocess with a
+    clean environment (no DATABASE_URL) and a temporary .env.
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    import pytest
+
+    project_root = Path(__file__).resolve().parent.parent
+    env_file = project_root / ".env"
+    if env_file.exists():
+        pytest.skip("project .env exists; not overwriting it")
+    tmp_db = os.path.join(tempfile.mkdtemp(prefix="vendorvault-env-"), "env.db")
+    env_file.write_text(f"DATABASE_URL=sqlite:///{tmp_db}\n", encoding="utf-8")
+    try:
+        clean_env = {k: v for k, v in os.environ.items()
+                     if k not in ("DATABASE_URL", "ALLOW_LOCAL_SQLITE")}
+        result = subprocess.run(
+            [sys.executable, "-c",
+             "from app.database import DATABASE_URL; print(DATABASE_URL)"],
+            cwd=project_root, env=clean_env,
+            capture_output=True, text=True, timeout=60,
+        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == f"sqlite:///{tmp_db}"
+    finally:
+        env_file.unlink(missing_ok=True)
+
+
+def test_pending_approvals_list_and_approve_flow():
+    # Regression: GET /admin/pending-contractors returned 500
+    # (NameError) so admins could never see or approve pendings.
+    reg = client.post("/register", json={
+        "name": "Pending Approval Person",
+        "company_name": "Waiting Works",
+        "email": "waiting-approval@example.com",
+        "password": "password123",
+        "phone": "9876543211",
+        "service_type": "Plumbing",
+    })
+    assert reg.status_code == 201, reg.text
+
+    # The pending page polls this endpoint with the status token.
+    # Before approval it must say "pending"...
+    status_headers = {
+        "X-Registration-Status-Token": reg.json()["status_token"]}
+    before = client.get("/registration-status", headers=status_headers)
+    assert before.status_code == 200
+    assert before.json()["status"] == "pending"
+
+    headers = login(ADMIN)
+    r = client.get("/admin/pending-contractors", headers=headers)
+    assert r.status_code == 200, r.text
+    assert int(r.headers["x-total-count"]) == len(r.json())
+    mine = [p for p in r.json()
+            if p["email"] == "waiting-approval@example.com"]
+    assert len(mine) == 1
+    assert mine[0]["name"] == "Pending Approval Person"
+    assert mine[0]["status"] == "pending"
+
+    # Contractor role cannot list pendings.
+    assert client.get("/admin/pending-contractors",
+                      headers=login(CONTRACTOR)).status_code == 403
+
+    # Pending account cannot sign in before approval.
+    creds = {"email": "waiting-approval@example.com",
+             "password": "password123"}
+    assert client.post("/login", json=creds).status_code in (401, 403)
+
+    approve = client.patch(
+        f"/admin/approve-contractor/{mine[0]['user_id']}", headers=headers)
+    assert approve.status_code == 200, approve.text
+    assert approve.json()["status"] == "approved"
+
+    after = client.get("/admin/pending-contractors", headers=headers)
+    assert after.status_code == 200
+    assert all(p["email"] != "waiting-approval@example.com"
+               for p in after.json())
+
+    # ...and after approval the same poll must say "approved", so
+    # the waiting pending page updates without a manual refresh.
+    status_after = client.get("/registration-status",
+                              headers=status_headers)
+    assert status_after.status_code == 200
+    assert status_after.json()["status"] == "approved"
+
+    # Approved contractor can now sign in.
+    login(creds)
+
+
+def test_admin_contractor_add_edit_delete():
+    headers = login(ADMIN)
+    created = client.post("/contractors", headers=headers, json={
+        "name": "Crud Contractor",
+        "company_name": "Crud Co",
+        "email": "crud-contractor@example.com",
+        "phone": "9876543212",
+        "service_type": "Electrical",
+    })
+    assert created.status_code == 201, created.text
+    cid = created.json()["id"]
+
+    edited = client.patch(f"/contractors/{cid}", headers=headers, json={
+        "name": "Crud Contractor Edited",
+        "service_type": "HVAC",
+    })
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["name"] == "Crud Contractor Edited"
+    assert edited.json()["service_type"] == "HVAC"
+
+    listed = client.get("/contractors", headers=headers)
+    assert any(c["id"] == cid for c in listed.json())
+
+    deleted = client.delete(f"/contractors/{cid}", headers=headers)
+    assert deleted.status_code == 200, deleted.text
+    assert client.get(f"/contractors/{cid}",
+                      headers=headers).status_code == 404
+
+
+def test_document_upload_success_with_fake_storage(monkeypatch):
+    import io
+
+    from pypdf import PdfWriter
+
+    import app.main as main_module
+
+    uploaded = {}
+
+    class FakeBucket:
+        def upload(self, path, file, file_options=None):
+            uploaded[path] = file
+
+        def remove(self, paths):
+            for path in paths:
+                uploaded.pop(path, None)
+
+    class FakeStorage:
+        def from_(self, bucket):
+            assert bucket == main_module.STORAGE_BUCKET
+            return FakeBucket()
+
+    class FakeSupabase:
+        storage = FakeStorage()
+
+    monkeypatch.setattr(main_module, "get_supabase",
+                        lambda: FakeSupabase())
+
+    headers = login(CONTRACTOR)
+    db = SessionLocal()
+    cid = db.query(models.Contractor).filter_by(
+        email=CONTRACTOR["email"]).one().id
+    other_id = db.query(models.Contractor).filter_by(
+        name="Beta Works").one().id
+    db.close()
+
+    buf = io.BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(200, 200)
+    writer.write(buf)
+
+    # Cannot upload to another contractor's profile.
+    denied = client.post(
+        f"/contractors/{other_id}/documents", headers=headers,
+        data={"document_name": "Not Mine"},
+        files={"file": ("mine.pdf", buf.getvalue(), "application/pdf")})
+    assert denied.status_code == 403
+
+    ok = client.post(
+        f"/contractors/{cid}/documents", headers=headers,
+        data={"document_name": "Uploaded Licence",
+              "expiry_date": "2030-01-31"},
+        files={"file": ("licence.pdf", buf.getvalue(), "application/pdf")})
+    assert ok.status_code == 201, ok.text
+    assert ok.json()["document_name"] == "Uploaded Licence"
+    assert ok.json()["expiry_date"] == "2030-01-31"
+    assert len(uploaded) == 1

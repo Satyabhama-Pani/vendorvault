@@ -2595,6 +2595,9 @@ input[aria-invalid="true"] { border-color: var(--danger) !important; }
     border-radius: 999px; background: var(--warning-bg);
     color: var(--warning); font-size: 13px; font-weight: 700;
 }
+/* Approved state: green, so it clearly differs from pending (amber). */
+.status-label.approved { background: var(--success-bg); color: var(--success); }
+.status-icon.approved { background: var(--success-bg); color: var(--success); }
 .status-steps {
     list-style: none; text-align: left;
     display: flex; flex-direction: column; gap: 10px;
@@ -2988,3 +2991,58 @@ body.sidebar-no-scroll{overflow:hidden}
   .sidebar{display:flex;flex-direction:column}
   .sidebar-bottom{margin-top:auto}
 }
+
+/* =========================================
+   PASS 8 (2026-12-18) — ADMIN-SIDE FIXES
+   Consistent topbar badge, styled Generate
+   Reminders, smooth subtle card lift,
+   notification skeleton.
+========================================= */
+/* Badge always right-aligned, same place on every page,
+   whether or not the page has a notification bell. */
+.topbar>.user-profile{margin-left:auto}
+.topbar-actions{margin-left:auto}
+a.user-profile{
+  text-decoration:none;color:inherit;cursor:pointer;
+  transition:background .15s ease,border-color .15s ease;
+}
+a.user-profile:hover{background:#f4f5f7;border-color:#c9d1de}
+a.user-profile:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+.page-heading{flex:1 1 auto;min-width:0}
+/* Generate Reminders: same primary button language */
+.generate-reminders-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:40px;padding:10px 16px;line-height:1.2;white-space:nowrap;
+}
+.generate-reminders-btn svg{width:17px;height:17px;color:#fff;flex:none}
+.generate-reminders-btn:disabled{opacity:.65;cursor:wait}
+/* Smooth, subtle card lift (no glow) */
+.stat-card,.content-card,.contractor-stat-card,.contractor-panel{
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+  will-change:transform;
+}
+.stat-card:hover,.content-card:hover,
+.contractor-stat-card:hover,.contractor-panel:hover{
+  transform:translateY(-2px)!important;
+  box-shadow:0 6px 16px rgba(31,39,51,.08)!important;
+  border-color:#c9d1de;
+}
+/* Notification loading skeleton */
+.notification-skeleton{padding:6px 2px}
+.notification-skeleton-line{
+  height:12px;border-radius:4px;background:#e8ecf2;margin:10px 0;
+  animation:notification-pulse 1.1s ease-in-out infinite;
+}
+.notification-skeleton-line.short{width:55%}
+.notification-skeleton-line.mid{width:78%}
+@keyframes notification-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  .stat-card,.content-card,.contractor-stat-card,.contractor-panel,
+  a.user-profile{transition:none}
+  .stat-card:hover,.content-card:hover,
+  .contractor-stat-card:hover,.contractor-panel:hover{transform:none!important}
+  .notification-skeleton-line{animation:none}
+}
+/* Expiry page stat row aligns with content padding */
+.main-content>.stats-grid{margin:26px 32px 0}
+@media(max-width:900px){.main-content>.stats-grid{margin:18px 16px 0}}

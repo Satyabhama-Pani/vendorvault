@@ -363,7 +363,8 @@
         if (generateRemindersBtn.disabled) return;
 
         generateRemindersBtn.disabled = true;
-        generateRemindersBtn.textContent = "Generating...";
+        const generateLabel = generateRemindersBtn.querySelector("span");
+        if (generateLabel) generateLabel.textContent = "Generating...";
 
         try {
             const response = await fetch(
@@ -403,7 +404,8 @@
 
         } finally {
             generateRemindersBtn.disabled = false;
-            generateRemindersBtn.textContent = "Generate Reminders";
+            const generateLabel = generateRemindersBtn.querySelector("span");
+            if (generateLabel) generateLabel.textContent = "Generate Reminders";
         }
     }
 

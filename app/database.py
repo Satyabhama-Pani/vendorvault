@@ -2,12 +2,20 @@
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 
 # Project directory
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load the project .env before reading DATABASE_URL. This module is
+# imported (via models) before security.py runs its own load_dotenv(),
+# so without this, a local run that keeps DATABASE_URL only in .env
+# fails at startup. On Render, real environment variables are already
+# set and take precedence (load_dotenv does not override them).
+load_dotenv(BASE_DIR / ".env")
 
 # Local SQLite database (default)
 DATABASE_PATH = BASE_DIR / "vendorvault.db"

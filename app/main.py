@@ -239,36 +239,54 @@ def _generate_expiry_reminders(db: Session) -> int:
     # Catch-up: any document expiring within 30 days gets the
     # smallest reminder stage that is still >= days left, so a
     # missed day doesn't lose the reminder forever.
-    documents = db.query(models.Document).filter(
+    # Column-only queries: this runs on every notification load,
+    # so avoid hydrating full ORM objects.
+    documents = db.query(
+        models.Document.id,
+        models.Document.contractor_id,
+        models.Document.document_name,
+        models.Document.expiry_date,
+    ).filter(
         models.Document.expiry_date.between(
             today, today + timedelta(days=max(reminder_days))
         )
     ).all()
 
-    admins = db.query(models.User).filter(
-        models.User.role == "admin",
-        models.User.status == "approved",
-    ).all()
+    if not documents:
+        return 0
 
-    contractor_users = {
-        user.contractor_id: user
-        for user in db.query(models.User).filter(
+    admin_ids = [
+        row.id for row in db.query(models.User.id).filter(
+            models.User.role == "admin",
+            models.User.status == "approved",
+        ).all()
+    ]
+
+    contractor_user_ids = {
+        row.contractor_id: row.id
+        for row in db.query(
+            models.User.id, models.User.contractor_id
+        ).filter(
             models.User.role == "contractor",
             models.User.status == "approved",
             models.User.contractor_id.in_(
                 {document.contractor_id for document in documents}
             ),
         ).all()
-    } if documents else {}
+    }
 
     existing_keys = {
-        (n.user_id, n.document_id, n.reminder_days)
-        for n in db.query(models.Notification).filter(
+        (row.user_id, row.document_id, row.reminder_days)
+        for row in db.query(
+            models.Notification.user_id,
+            models.Notification.document_id,
+            models.Notification.reminder_days,
+        ).filter(
             models.Notification.document_id.in_(
                 [document.id for document in documents]
             )
         ).all()
-    } if documents else set()
+    }
 
     created_count = 0
 
@@ -281,18 +299,17 @@ def _generate_expiry_reminders(db: Session) -> int:
         if stage is None:
             continue
 
-        contractor_user = contractor_users.get(document.contractor_id)
+        recipient_ids = []
+        contractor_user_id = contractor_user_ids.get(
+            document.contractor_id
+        )
+        if contractor_user_id:
+            recipient_ids.append(contractor_user_id)
+        recipient_ids.extend(admin_ids)
 
-        recipients = []
+        for recipient_id in recipient_ids:
 
-        if contractor_user:
-            recipients.append(contractor_user)
-
-        recipients.extend(admins)
-
-        for recipient in recipients:
-
-            key = (recipient.id, document.id, stage)
+            key = (recipient_id, document.id, stage)
             if key in existing_keys:
                 continue
             existing_keys.add(key)
@@ -315,7 +332,7 @@ def _generate_expiry_reminders(db: Session) -> int:
                 )
 
             notification = models.Notification(
-                user_id=recipient.id,
+                user_id=recipient_id,
                 document_id=document.id,
                 reminder_days=stage,
                 title=title,
@@ -325,7 +342,13 @@ def _generate_expiry_reminders(db: Session) -> int:
             db.add(notification)
             created_count += 1
 
-    db.commit()
+    # Only commit when something was created: an unconditional
+    # commit is a needless round-trip to the remote database on
+    # every notification load.
+    if created_count:
+        db.commit()
+    else:
+        db.rollback()
     return created_count
 
 
@@ -1036,7 +1059,11 @@ def get_pending_contractors(
     db: Session = Depends(get_db),
     current_admin: models.User = Depends(get_current_admin),
 ):
-    results = db.query(
+    # Build the query first, then count it and fetch one page.
+    # (This was named "results" before, but the count line below
+    # used "query", so Python raised NameError and the endpoint
+    # returned 500 -- admins could not load pending approvals.)
+    query = db.query(
         models.User,
         models.Contractor,
     ).join(

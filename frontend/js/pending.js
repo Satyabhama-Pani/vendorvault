@@ -7,6 +7,9 @@
     const statusDetail = document.getElementById("approval-status-detail");
     const statusLabel = document.querySelector(".status-label");
     const statusIcon = document.querySelector(".status-icon");
+    const heading = document.getElementById("pending-heading");
+    const signInLink = document.getElementById("pending-sign-in-link");
+    const steps = document.querySelectorAll(".status-steps li");
     let checking = false;
 
     if (!statusToken) {
@@ -49,18 +52,39 @@
 
             if (data.status === "approved") {
                 // The status token never mints a session; the user
-                // signs in with their password (safer).
+                // signs in with their password (safer). Show the
+                // approved state clearly and let the user click
+                // through, instead of redirecting after 1.5 seconds
+                // before they can read it.
                 window.clearInterval(pollTimer);
                 sessionStorage.removeItem("registration_status_token");
 
-                if (statusLabel) statusLabel.textContent = "Approved";
-                if (statusIcon) statusIcon.textContent = "✓";
-                if (statusMessage) statusMessage.textContent = "Your account has been approved.";
+                if (heading) heading.textContent = "Account approved";
+                if (statusLabel) {
+                    statusLabel.textContent = "Approved";
+                    statusLabel.classList.add("approved");
+                }
+                if (statusIcon) {
+                    statusIcon.textContent = "✓";
+                    statusIcon.classList.add("approved");
+                }
+                if (statusMessage) statusMessage.textContent =
+                    "The admin has approved your account.";
                 if (statusDetail) statusDetail.textContent =
-                    "Redirecting to sign in — use the email and password you registered with.";
-                window.setTimeout(function () {
-                    window.location.replace("login.html");
-                }, 1500);
+                    "You can now sign in with the email and password " +
+                    "you registered with. Your dashboard will open " +
+                    "after sign in.";
+                // Steps: submitted and approved are done, using the
+                // dashboard is the current step.
+                if (steps.length === 3) {
+                    steps[0].className = "done";
+                    steps[1].className = "done";
+                    steps[2].className = "current";
+                }
+                if (signInLink) {
+                    signInLink.textContent = "Sign in to your dashboard";
+                    signInLink.focus();
+                }
                 return;
             }
 

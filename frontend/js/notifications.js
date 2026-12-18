@@ -16,6 +16,16 @@
 
     let notifications = [];
     let loading = false;
+    let hasLoaded = false;
+
+    // Instant shell: show the last list from this tab session
+    // immediately, then refresh in the background.
+    try {
+        const cached = JSON.parse(
+            sessionStorage.getItem("vendorvault_notifications") || "[]"
+        );
+        if (Array.isArray(cached)) notifications = cached;
+    } catch { notifications = []; }
 
     function escapeHTML(value) {
         return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -170,7 +180,15 @@
     async function loadNotifications() {
         if (loading) return;
         loading = true;
-        elements.list.innerHTML = "<p>Loading notifications...</p>";
+        // Keep the current/cached list visible while refreshing;
+        // skeleton only on the very first load with nothing to show.
+        if (!hasLoaded && notifications.length === 0) {
+            elements.list.innerHTML =
+                '<div class="notification-skeleton" aria-label="Loading notifications">' +
+                '<div class="notification-skeleton-line mid"></div>' +
+                '<div class="notification-skeleton-line"></div>' +
+                '<div class="notification-skeleton-line short"></div></div>';
+        }
 
         try {
             const result = await apiRequest("/notifications");
@@ -180,6 +198,13 @@
             }
 
             notifications = result.data;
+            hasLoaded = true;
+            try {
+                sessionStorage.setItem(
+                    "vendorvault_notifications",
+                    JSON.stringify(notifications.slice(0, 50))
+                );
+            } catch { /* cache is best-effort */ }
             renderNotifications();
 
         } catch (error) {
@@ -208,6 +233,12 @@
             );
 
             notification.is_read = true;
+            try {
+                sessionStorage.setItem(
+                    "vendorvault_notifications",
+                    JSON.stringify(notifications.slice(0, 50))
+                );
+            } catch { /* best-effort */ }
             renderNotifications();
 
         } catch (error) {
@@ -219,6 +250,9 @@
             renderNotifications();
         }
     }
+
+    if (notifications.length > 0) renderNotifications();
+    else updateUnreadCount();
 
     elements.bell.addEventListener("click", () => {
         const isOpen = !elements.panel.hidden;
