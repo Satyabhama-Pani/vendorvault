@@ -6,7 +6,8 @@ from fastapi.responses import Response
 import logging
 import time
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
@@ -222,7 +223,10 @@ def generate_expiry_reminders(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_admin),
 ):
-    today = date.today()
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+
+    print("INDIA SERVER DATE:", today)
+    print("SERVER TIME:", datetime.now(ZoneInfo("Asia/Kolkata")))
     reminder_days = [30, 15, 7, 1, 0]
 
     documents = db.query(models.Document).filter(
@@ -234,6 +238,19 @@ def generate_expiry_reminders(
     ).all()
 
     created_count = 0
+    print("SERVER DATE:", today)
+
+    for document in documents:
+        days_left = (document.expiry_date - today).days
+
+        print(
+            "DOCUMENT:",
+            document.document_name,
+            "| EXPIRY:",
+            document.expiry_date,
+            "| DAYS LEFT:",
+            days_left
+        )
 
     for document in documents:
         days_left = (document.expiry_date - today).days
