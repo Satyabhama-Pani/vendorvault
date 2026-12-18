@@ -14,7 +14,9 @@
     const expiryValid = document.getElementById("expiry-valid");
     const expirySoon = document.getElementById("expiry-soon");
     const expiryExpired = document.getElementById("expiry-expired");
-
+    const generateRemindersBtn = document.getElementById(
+    "generate-reminders-btn"
+    );
     const expiryModal = document.getElementById("expiry-modal");
     const expiryForm = document.getElementById("expiry-form");
     const newExpiryInput = document.getElementById("new-expiry-date");
@@ -335,6 +337,67 @@
             closeExpiryModal();
         }
     });
+
+
+    // =========================================
+    // GENERATE EXPIRY REMINDERS
+    // =========================================
+
+    async function generateExpiryReminders() {
+        const headers = getAuthHeaders();
+        if (!headers) return;
+
+        if (generateRemindersBtn.disabled) return;
+
+        generateRemindersBtn.disabled = true;
+        generateRemindersBtn.textContent = "Generating...";
+
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/notifications/generate-reminders`,
+                {
+                    method: "POST",
+                    headers
+                }
+            );
+
+            if (await handleUnauthorized(response)) return;
+
+            const result = await readResponse(response);
+
+            if (!response.ok) {
+                throw new Error(
+                    result.detail || "Could not generate reminders."
+                );
+            }
+
+            const count = Number(result.created_count ?? 0);
+
+            if (count > 0) {
+                notify(
+                    `${count} expiry reminder(s) generated successfully!`
+                );
+            } else {
+                notify(
+                    "No new reminders generated. Eligible reminders may already exist.",
+                    "info"
+                );
+            }
+
+        } catch (error) {
+            console.error("Reminder generation error:", error);
+            notify(error.message, "error");
+
+        } finally {
+            generateRemindersBtn.disabled = false;
+            generateRemindersBtn.textContent = "Generate Reminders";
+        }
+    }
+
+    generateRemindersBtn.addEventListener(
+        "click",
+        generateExpiryReminders
+    );
 
     // =========================================
     // UPDATE EXPIRY DATE
