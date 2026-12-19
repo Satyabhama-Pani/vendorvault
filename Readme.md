@@ -4,9 +4,9 @@ VendorVault is a web-based contractor document management system designed to org
 
 It helps administrators manage contractor accounts, review registrations, maintain document records, monitor expiry dates, and manage document-related notifications. Contractors can access their own dashboard and manage their documents through a separate interface.
 
-**🚀 Project Status:** Deployed – Frontend on Netlify, Backend on Render, Database and File Storage on Supabase
+**🚀 Project Status:** Deployed – Frontend on Cloudflare Pages, Backend on Render, Database and File Storage on Supabase
 
-- **Live App:** https://vendorvault-app.netlify.app
+- **Live App:** https://vendorvault-app.pages.dev
 - **Backend API:** https://vendorvault-api.onrender.com
 
 ---
@@ -81,7 +81,7 @@ The application uses a FastAPI backend, a PostgreSQL database, Supabase Storage 
 | API Communication | JavaScript Fetch API |
 | File Storage | Supabase Storage |
 | API Documentation | Swagger UI |
-| Frontend Hosting | Netlify |
+| Frontend Hosting | Cloudflare Pages |
 | Backend Hosting | Render |
 | Automated Tests | Pytest |
 
@@ -223,10 +223,10 @@ FRONTEND_ORIGINS=http://127.0.0.1:5500,http://localhost:5500
 
 Use your own Supabase credentials. Never upload `.env` or secret keys to GitHub.
 
-For production on Render, set `FRONTEND_ORIGINS` to the exact Netlify address:
+For production on Render, set `FRONTEND_ORIGINS` to the exact Cloudflare Pages address:
 
 ```env
-FRONTEND_ORIGINS=https://vendorvault-app.netlify.app
+FRONTEND_ORIGINS=https://vendorvault-app.pages.dev
 ```
 
 Do not use `*` and do not add a trailing slash.
