@@ -163,7 +163,7 @@ async function loadRecentContractors() {
         container.classList.remove("empty-state");
 
         container.innerHTML = contractors.map(contractor => `
-            <div class="contractor-item">
+            <a class="contractor-item recent-link" href="contractors.html?search=${encodeURIComponent(contractor.name || "")}">
                 <div class="contractor-avatar">
                     ${escapeHTML(
                         String(contractor.name ?? "").charAt(0).toUpperCase() || "?"
@@ -178,7 +178,7 @@ async function loadRecentContractors() {
                 <span class="contractor-service">
                     ${escapeHTML(contractor.service_type || "Not specified")}
                 </span>
-            </div>
+            </a>
         `).join("");
 
     } catch (error) {
@@ -230,7 +230,7 @@ async function loadRecentDocuments() {
         container.classList.remove("empty-state");
 
         container.innerHTML = documents.map(document => `
-            <div class="document-item">
+            <a class="document-item recent-link" href="documents.html?search=${encodeURIComponent(document.document_name || "")}">
                 <div class="document-avatar">
                     <span>PDF</span>
                 </div>
@@ -240,7 +240,7 @@ async function loadRecentDocuments() {
                     <p>${escapeHTML(document.contractor_name)}</p>
                     <span>Uploaded: ${escapeHTML(document.upload_date)}</span>
                 </div>
-            </div>
+            </a>
         `).join("");
 
     } catch (error) {

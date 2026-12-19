@@ -694,6 +694,12 @@ if (!confirmed) return;
         ]);
 
         const urlParams = new URLSearchParams(window.location.search);
+        const searchText = urlParams.get("search");
+
+        if (searchText) {
+            searchInput.value = searchText;
+            runSearch(searchInput);
+        }
 
         if (urlParams.get("add") === "1") {
             openContractorModal();

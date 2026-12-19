@@ -704,6 +704,12 @@
         if (!headers) return;
 
         await loadDocuments();
+
+        const searchText = new URLSearchParams(window.location.search).get("search");
+        if (searchText) {
+            searchInput.value = searchText;
+            runSearch(searchInput);
+        }
     }
 
     initialize();

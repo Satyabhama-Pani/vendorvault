@@ -403,6 +403,9 @@
             await downloadContractorDocument(button);
         });
 
+        const searchText = new URLSearchParams(window.location.search).get("search");
+        if (searchText) documentSearch.value = searchText;
+
         loadContractorDocuments();
     }
 
