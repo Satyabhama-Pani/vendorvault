@@ -4,7 +4,10 @@ VendorVault is a web-based contractor document management system designed to org
 
 It helps administrators manage contractor accounts, review registrations, maintain document records, monitor expiry dates, and manage document-related notifications. Contractors can access their own dashboard and manage their documents through a separate interface.
 
-**🚀 Project Status:** Core Features Implemented – Deployment Pending
+**🚀 Project Status:** Deployed – Frontend on Cloudflare Pages, Backend on Render, Database and File Storage on Supabase
+
+- **Live App:** https://vendorvault-app.pages.dev
+- **Backend API:** https://vendorvault-api.onrender.com
 
 ---
 
@@ -12,18 +15,18 @@ It helps administrators manage contractor accounts, review registrations, mainta
 
 Managing contractor information and important documents manually can become difficult as the number of contractors increases.
 
-Documents may be scattered across different locations, expiry dates can be overlooked, and administrators may find it difficult to track contractor records efficiently.
+Documents may be scattered across folders, chats, and email, expiry dates can be overlooked, and administrators may find it difficult to track contractor records and approvals efficiently.
 
-VendorVault addresses these problems by providing a centralized platform for contractor management and document tracking.
+VendorVault addresses these problems by providing a centralized platform for contractor management, document tracking, approvals, and expiry reminders.
 
 ## 📖 2. Project Overview
 
 VendorVault provides two separate interfaces:
 
-- **Admin Panel:** Allows administrators to manage contractors, review registrations, manage documents, and monitor notifications.
-- **Contractor Panel:** Allows approved contractors to access their dashboard, view their profile, and manage their own documents.
+- **Admin Panel:** Allows administrators to manage contractors, review registrations, manage documents, track expiry dates, and monitor notifications.
+- **Contractor Panel:** Allows approved contractors to access their dashboard, view their profile, change their password, and manage their own documents.
 
-The application uses a FastAPI backend, a relational database, and a JavaScript-based frontend.
+The application uses a FastAPI backend, a PostgreSQL database, Supabase Storage for PDF files, and a JavaScript-based frontend.
 
 ## ✨ 3. Key Features
 
@@ -32,11 +35,12 @@ The application uses a FastAPI backend, a relational database, and a JavaScript-
 - JWT-based authentication.
 - Role-based access for administrators and contractors.
 - Pending contractor registration approval.
-- Registration status tracking.
+- Registration status tracking. The pending page checks the status every 5 seconds and updates by itself after admin approval.
 - Separate admin and contractor interfaces.
+- Contractors can change their password from their profile after entering the current password.
 
 ### 👥 Contractor Management
-- Add and manage contractor records.
+- Add, edit, search, and manage contractor records.
 - View registered contractors.
 - Approve or reject contractor registrations.
 - Delete contractor records and their associated database records.
@@ -46,18 +50,22 @@ The application uses a FastAPI backend, a relational database, and a JavaScript-
 - Validate PDF file format and file size.
 - Download uploaded documents.
 - Manage document information and expiry dates.
-- Restrict contractors to accessing their own documents.
+- Restrict contractors to accessing only their own documents.
 
 ### ⏰ Expiry Management and Notifications
 - Track document expiry dates.
-- Identify valid, expiring, and expired documents.
-- Generate expiry reminder notifications.
-- View in-app notifications.
+- Identify expired, expiring soon, valid, and no-expiry-date documents.
+- Automatically generate expiry reminder notifications inside the app.
+- View in-app notifications through the notification bell.
+- Refresh reminders manually with the Generate Reminders button.
+- No email warnings are sent in this version.
 
 ### 📊 Dashboard
 - Admin dashboard with contractor and document statistics.
 - Separate contractor dashboard.
 - Organized contractor and document information.
+- Slideable sidebar: it collapses to icons on desktop and opens as a drawer on mobile.
+- The sign-in page wakes the backend early, so the first login feels faster.
 
 ## 🛠️ 4. Technology Stack
 
@@ -73,6 +81,9 @@ The application uses a FastAPI backend, a relational database, and a JavaScript-
 | API Communication | JavaScript Fetch API |
 | File Storage | Supabase Storage |
 | API Documentation | Swagger UI |
+| Frontend Hosting | Cloudflare Pages |
+| Backend Hosting | Render |
+| Automated Tests | Pytest |
 
 ## 🏗️ 5. Project Architecture
 
@@ -103,8 +114,9 @@ VendorVault follows a frontend-backend architecture.
 - `models.py` – Database models.
 - `schemas.py` – Request and response validation.
 - `database.py` – Database connection and session management.
-- `security.py` – Authentication and token-related functionality.
-- `alembic/` – Database migration management.
+- `security.py` – Password hashing and JWT token functionality.
+- `create_admin.py` – One-time script to create the admin account.
+- `migrations/` – Alembic database migration management.
 
 ## 📁 6. Project Structure
 
@@ -112,24 +124,34 @@ VendorVault follows a frontend-backend architecture.
 vendorvault/
 │
 ├── app/
+│   ├── __init__.py
 │   ├── main.py
 │   ├── database.py
 │   ├── models.py
 │   ├── schemas.py
-│   └── security.py
-│
-├── alembic/
-│   └── versions/
+│   ├── security.py
+│   └── create_admin.py
 │
 ├── frontend/
 │   ├── css/
 │   │   └── style.css
 │   ├── js/
+│   ├── login.html
+│   ├── register.html
+│   ├── pending.html
 │   ├── index.html
 │   ├── contractors.html
 │   ├── documents.html
-│   ├── register.html
-│   └── pending.html
+│   ├── expiry.html
+│   ├── contractor-dashboard.html
+│   ├── contractor-documents.html
+│   ├── contractor-profile.html
+│   ├── favicon.svg
+│   └── _headers
+│
+├── migrations/
+│   ├── env.py
+│   └── versions/
 │
 ├── screenshots/
 │   ├── admin_dashboard.png
@@ -142,13 +164,14 @@ vendorvault/
 │   ├── notifications.png
 │   └── registration.png
 │
+├── tests/
+│   └── test_api.py
+│
 ├── .gitignore
 ├── alembic.ini
 ├── requirements.txt
-└── README.md
+└── Readme.md
 ```
-
-*Note: This structure highlights the main project components. Additional frontend files and backend modules may exist.*
 
 ## ⚙️ 7. Installation and Setup
 
@@ -176,21 +199,23 @@ python -m venv .venv
 **Windows:**
 
 ```powershell
-.venv\Scripts\activate
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.venv\Scripts\Activate.ps1
 ```
 
 ### Step 4: Install Dependencies
 
-```bash
-pip install -r requirements.txt
+```powershell
+python -m pip install -r requirements.txt
 ```
 
 ### Step 5: Configure Environment Variables
 
-Create a `.env` file in the project root and configure the required variables:
+Create a `.env` file in the project root, beside the `app` and `frontend` folders, and configure the required variables:
 
 ```env
 DATABASE_URL=your_database_connection_string
+SECRET_KEY=your_long_random_secret_key
 SUPABASE_URL=your_supabase_project_url
 SUPABASE_SECRET_KEY=your_supabase_secret_key
 FRONTEND_ORIGINS=http://127.0.0.1:5500,http://localhost:5500
@@ -198,35 +223,58 @@ FRONTEND_ORIGINS=http://127.0.0.1:5500,http://localhost:5500
 
 Use your own Supabase credentials. Never upload `.env` or secret keys to GitHub.
 
+For production on Render, set `FRONTEND_ORIGINS` to the exact Cloudflare Pages address:
+
+```env
+FRONTEND_ORIGINS=https://vendorvault-app.pages.dev
+```
+
+Do not use `*` and do not add a trailing slash.
+
 ### Step 6: Apply Database Migrations
 
-```bash
+```powershell
 alembic upgrade head
 ```
 
 ### Step 7: Start the Backend Server
 
-```bash
-uvicorn app.main:app --reload
+```powershell
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+Check that the backend is running:
+
+```text
+http://127.0.0.1:8000/health
 ```
 
 ### Step 8: Start the Frontend
 
 Open another terminal from the project root:
 
-```bash
-python -m http.server 5500 --directory frontend
+```powershell
+cd frontend
+python -m http.server 5500
 ```
 
 Open the application:
 
 ```text
-http://127.0.0.1:5500
+http://127.0.0.1:5500/login.html
 ```
+
+If your `.env` points to Supabase, the local app uses the real database. While testing locally, only view and check login; do not delete or edit real records.
 
 ### Step 9: Access API Documentation
 
-Open the following URL:
+API documentation is off by default. For local use, set this in `.env`:
+
+```env
+ENABLE_API_DOCS=1
+```
+
+Then restart the backend and open:
 
 ```text
 http://127.0.0.1:8000/docs
@@ -281,10 +329,11 @@ http://127.0.0.1:8000/docs
 1. A contractor creates an account through the registration page.
 2. The newly registered account remains pending until administrator approval.
 3. The administrator reviews the registration and approves or rejects it.
-4. Approved contractors can log in and access their dashboard.
-5. Contractors can manage their own document records.
-6. Administrators can manage contractor and document information.
-7. The system tracks document expiry dates and supports in-app reminder notifications.
+4. The pending page updates by itself after approval.
+5. Approved contractors sign in normally and access their dashboard.
+6. Contractors can manage only their own document records.
+7. Administrators can manage contractor and document information.
+8. The system tracks document expiry dates and creates automatic in-app reminder notifications.
 
 ## 🎯 10. Project Objectives
 
@@ -296,14 +345,16 @@ http://127.0.0.1:8000/docs
 - Implement PDF upload and download functionality.
 - Integrate cloud database and file storage services.
 - Develop a functional frontend using HTML, CSS, and JavaScript.
+- Deploy the frontend, backend, database, and file storage using free-tier services.
+- Add automated API tests for important application flows.
 
 ## 🔮 11. Future Improvements
 
-- Deploy the application for public access.
-- Add automated email notifications.
-- Improve automated testing and test coverage.
+- Add automated email expiry warnings if a company adopts the project.
+- Add proper email-link password reset if a company adopts the project.
 - Add additional reporting and document management capabilities.
 - Improve backup and recovery procedures.
+- Add document preview and bulk actions.
 
 ## 👨‍💻 12. Developer
 **Name:** Satyabhama Pani
@@ -316,9 +367,16 @@ http://127.0.0.1:8000/docs
 
 ## 📌 Project Status
 
-The core application features have been implemented, including authentication, contractor registration approval, contractor management, document management, expiry tracking, and in-app notifications.
+The core application features have been implemented and deployed, including authentication, contractor registration approval, contractor management, document management, expiry tracking, automatic in-app notifications, and change password.
 
-The project is currently undergoing final documentation and deployment preparation.
+VendorVault is currently a portfolio/demo project. If a company wants to use it in the future, email warnings and proper email-link password reset can be added.
+
+Automated API tests cover sign-in, registration and approval, contractor add/edit/delete, document upload rules, expiry reminders, notifications, and change password:
+
+```powershell
+python -m pip install pytest httpx
+python -m pytest tests/ -q
+```
 
 ---
 

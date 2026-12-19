@@ -12,8 +12,14 @@
     <meta name="theme-color" content="#111827">
 
     <title>Expiry Management | VendorVault</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://vendorvault-api.onrender.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
 
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/sidebar.js"></script>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
 
@@ -26,7 +32,7 @@
 
         
 <!-- Sidebar -->
-<aside class="sidebar">
+<aside class="sidebar" id="app-sidebar">
 
     <div class="logo">
         <span class="logo-mark">V</span>
@@ -36,7 +42,7 @@
     <nav class="sidebar-nav" aria-label="Main navigation">
 
         <a href="index.html" class="nav-link">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="3" width="7" height="9" rx="1"/>
                 <rect x="14" y="3" width="7" height="5" rx="1"/>
                 <rect x="14" y="12" width="7" height="9" rx="1"/>
@@ -46,7 +52,7 @@
         </a>
 
         <a href="contractors.html" class="nav-link">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
                 <circle cx="9" cy="7" r="4"/>
                 <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
@@ -56,7 +62,7 @@
         </a>
 
         <a href="documents.html" class="nav-link">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                 <path d="M14 2v6h6"/>
                 <path d="M8 13h8M8 17h8"/>
@@ -65,7 +71,7 @@
         </a>
 
         <a href="expiry.html" class="nav-link active" aria-current="page">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="10"/>
                 <path d="M12 6v6l4 2"/>
             </svg>
@@ -82,7 +88,7 @@
                     aria-label="Log out of VendorVault"
                     title="Logout"
                 >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
                         <path d="M16 17l5-5-5-5"/>
                         <path d="M21 12H9"/>
@@ -97,19 +103,20 @@
         <main class="main-content">
 
             <header class="topbar">
+            <button type="button" class="sidebar-toggle" aria-label="Open navigation menu" aria-expanded="true" aria-controls="app-sidebar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 
                 <div class="page-heading">
                     <h1>Expiry Management</h1>
-                    <p>Monitor contractor document expiry dates.</p>
+                    <p>Catch renewals before documents lapse.</p>
                 </div>
-                <div class="user-profile">
+                <a class="user-profile" href="index.html" aria-label="Go to admin dashboard" title="Go to admin dashboard">
     <div class="user-avatar">A</div>
 
     <div class="user-info">
         <strong>Admin</strong>
         <span>Administrator</span>
     </div>
-</div>
+</a>
             </header>
 
            
@@ -150,18 +157,17 @@
 
                 <div class="section-header">
 
-<div class="section-header">
-
     <div>
         <h2>Document Expiry Records</h2>
-        <p>Review and manage document validity.</p>
+        <p>Expired first, then expiring soon — update dates as documents are renewed.</p>
     </div>
 
     <button
         type="button"
-        class="btn-primary"
+        class="primary-btn generate-reminders-btn"
         id="generate-reminders-btn">
-        Generate Reminders
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+        <span>Generate Reminders</span>
     </button>
 
 </div>
@@ -173,12 +179,12 @@
 
                         <thead>
                             <tr>
-                                <th>Document</th>
-                                <th>Contractor</th>
-                                <th>Upload Date</th>
-                                <th>Expiry Date</th>
-                                <th>Status</th>
-                                <th>Action</th>
+                                <th scope="col">Document</th>
+                                <th scope="col">Contractor</th>
+                                <th scope="col">Upload Date</th>
+                                <th scope="col">Expiry Date</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Action</th>
                             </tr>
                         </thead>
 
@@ -203,12 +209,12 @@
 <!-- Update Expiry Modal -->
 <div class="modal-overlay" id="expiry-modal" aria-hidden="true">
 
-    <div class="modal-container">
+    <div class="modal-container" role="dialog" aria-modal="true" aria-labelledby="expiry-modal-title">
 
         <div class="modal-header">
             <div>
-                <h2>Update Expiry Date</h2>
-                <p>Change the expiry date for this document.</p>
+                <h2 id="expiry-modal-title">Update Expiry Date</h2>
+                <p id="expiry-modal-description">Change the expiry date for this document.</p>
             </div>
 
             <button type="button" id="close-expiry-modal"

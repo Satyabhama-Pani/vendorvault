@@ -12,8 +12,14 @@
     <meta name="theme-color" content="#111827">
 
     <title>Documents | VendorVault</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://vendorvault-api.onrender.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
 
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/sidebar.js"></script>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
 
@@ -25,7 +31,7 @@
     <div class="app-container">
 
         <!-- Sidebar -->
-        <aside class="sidebar">
+        <aside class="sidebar" id="app-sidebar">
 
             <div class="logo">
                 <span class="logo-mark">V</span>
@@ -36,8 +42,7 @@
 
                 <a href="index.html" class="nav-link">
                     <!-- Dashboard icon -->
-                    <svg viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.8">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <rect x="3" y="3" width="8" height="8" rx="1"/>
                         <rect x="13" y="3" width="8" height="5" rx="1"/>
                         <rect x="13" y="10" width="8" height="11" rx="1"/>
@@ -48,8 +53,7 @@
 
                 <a href="contractors.html" class="nav-link">
                     <!-- Contractors icon -->
-                    <svg viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.8">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
                         <circle cx="9" cy="7" r="4"/>
                         <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
@@ -60,8 +64,7 @@
 
                 <a href="documents.html" class="nav-link active">
                     <!-- Documents icon -->
-                    <svg viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.8">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                         <path d="M14 2v6h6"/>
                         <path d="M8 13h8M8 17h8"/>
@@ -71,8 +74,7 @@
 
                 <a href="expiry.html" class="nav-link">
                     <!-- Expiry icon -->
-                    <svg viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.8">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <circle cx="12" cy="12" r="9"/>
                         <path d="M12 7v5l3 2"/>
                     </svg>
@@ -89,7 +91,7 @@
                     aria-label="Log out of VendorVault"
                     title="Logout"
                 >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
                         <path d="M16 17l5-5-5-5"/>
                         <path d="M21 12H9"/>
@@ -105,20 +107,21 @@
         <main class="main-content">
 
             <header class="topbar">
+            <button type="button" class="sidebar-toggle" aria-label="Open navigation menu" aria-expanded="true" aria-controls="app-sidebar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 
                 <div class="page-heading">
                     <h1>Documents</h1>
-                    <p>Manage contractor documents and expiry dates.</p>
+                    <p>All contractor documents on record.</p>
                 </div>
 
-                <div class="user-profile">
+                <a class="user-profile" href="index.html" aria-label="Go to admin dashboard" title="Go to admin dashboard">
                     <div class="user-avatar">A</div>
 
                     <div class="user-info">
                         <strong>Admin</strong>
                         <span>Administrator</span>
                     </div>
-                </div>
+                </a>
 
             </header>
 
@@ -128,10 +131,10 @@
                 <div class="section-header">
                     <div>
                         <h2>All Documents</h2>
-                        <p>Upload, view and manage contractor documents.</p>
+                        <p>Upload, download and check expiry dates without hunting through folders.</p>
                     </div>
 
-                    <button class="primary-btn" id="upload-document-btn">
+                    <button type="button" class="primary-btn" id="upload-document-btn">
                         + Upload Document
                     </button>
                 </div>
@@ -175,9 +178,7 @@
                 <div class="table-toolbar">
 
                     <div class="search-wrapper">
-                        <svg class="search-icon" viewBox="0 0 24 24"
-                            fill="none" stroke="currentColor"
-                            stroke-width="2">
+                        <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="11" cy="11" r="8"/>
                             <path d="m21 21-4.35-4.35"/>
                         </svg>
@@ -186,6 +187,7 @@
                             type="search"
                             id="document-search"
                             placeholder="Search documents..."
+                                aria-label="Search documents"
                         >
                     </div>
 
@@ -200,13 +202,13 @@
 
                         <thead>
                             <tr>
-                                <th>ID</th>
-                                <th>Document Name</th>
-                                <th>Contractor</th>
-                                <th>Upload Date</th>
-                                <th>Expiry Date</th>
-                                <th>Status</th>
-                                <th>Actions</th>
+                                <th scope="col">ID</th>
+                                <th scope="col">Document Name</th>
+                                <th scope="col">Contractor</th>
+                                <th scope="col">Upload Date</th>
+                                <th scope="col">Expiry Date</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Actions</th>
                             </tr>
                         </thead>
 
@@ -231,11 +233,11 @@
     <!-- Upload Document Modal -->
 <div class="modal-overlay" id="document-modal" aria-hidden="true">
 
-    <div class="modal-container">
+    <div class="modal-container" role="dialog" aria-modal="true" aria-labelledby="document-modal-title">
 
         <div class="modal-header">
             <div>
-                <h2>Upload Document</h2>
+                <h2 id="document-modal-title">Upload Document</h2>
                 <p>Upload a contractor's PDF document.</p>
             </div>
 

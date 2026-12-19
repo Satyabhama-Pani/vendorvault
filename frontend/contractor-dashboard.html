@@ -6,32 +6,38 @@
     <meta name="description" content="Your VendorVault contractor dashboard.">
     <meta name="theme-color" content="#111827">
     <title>VendorVault | Contractor Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://vendorvault-api.onrender.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/sidebar.js"></script>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <script src="js/config.js"></script>
     <script src="js/contractor-session.js"></script>
 </head>
 <body>
 <div class="app-container contractor-app">
-    <aside class="sidebar">
+    <aside class="sidebar" id="app-sidebar">
         <div class="logo"><span class="logo-mark">V</span><span>VendorVault</span></div>
         <nav class="sidebar-nav" aria-label="Contractor navigation">
             <a href="contractor-dashboard.html" class="nav-link active" aria-current="page">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
                 <span>Dashboard</span>
             </a>
             <a href="contractor-profile.html" class="nav-link">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
                 <span>My Profile</span>
             </a>
             <a href="contractor-documents.html" class="nav-link">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
                 <span>My Documents</span>
             </a>
         </nav>
         <div class="sidebar-bottom">
             <button type="button" class="sidebar-logout" id="contractor-logout-btn" aria-label="Log out">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
                 <span>Logout</span>
             </button>
         </div>
@@ -39,6 +45,7 @@
 
     <main class="main-content">
         <header class="topbar">
+            <button type="button" class="sidebar-toggle" aria-label="Open navigation menu" aria-expanded="true" aria-controls="app-sidebar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
             <div class="page-heading"><h1>Dashboard</h1><p>Your document overview</p></div>
 
 <div class="topbar-actions">
@@ -50,8 +57,10 @@
             id="notification-bell"
             aria-label="Notifications"
             aria-expanded="false"
+            aria-haspopup="true"
+            aria-controls="notification-panel"
         >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
                 <path d="M10 21h4"/>
             </svg>
@@ -61,6 +70,8 @@
         <div
             class="notification-panel"
             id="notification-panel"
+            role="region"
+            aria-label="Notifications"
             hidden
         >
             <div class="notification-panel-heading">
@@ -72,29 +83,29 @@
         </div>
     </div>
 
-    <div class="user-profile">
+    <a class="user-profile" href="contractor-dashboard.html" aria-label="Go to contractor dashboard" title="Go to contractor dashboard">
         <div class="user-avatar" id="contractor-avatar">C</div>
         <div class="user-info">
             <strong id="contractor-header-name">Contractor</strong>
             <span>Contractor Account</span>
         </div>
-    </div>
+    </a>
 
 </div>
 </header>
 
         <section class="contractor-page-content">
             <div class="contractor-welcome">
-                <div><h2 id="contractor-welcome-title">Welcome to VendorVault</h2><p>Keep track of your documents and their expiry dates.</p></div>
+                <div><h2 id="contractor-welcome-title">Dashboard</h2><p>Your documents, approvals and expiry dates.</p></div>
                 <a class="primary-btn contractor-link-btn" href="contractor-documents.html"> <span>Manage Documents</span></a>
             </div>
 
-            <div class="contractor-section-heading"><div><h2>Document Overview</h2><p>A summary of your uploaded documents.</p></div></div>
+            <div class="contractor-section-heading"><div><h2>Expiry overview</h2><p>Expired and expiring documents first — those need you most.</p></div></div>
             <div class="contractor-stats-grid">
-                <article class="contractor-stat-card"><div class="contractor-stat-icon stat-blue"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg></div><p>Total Documents</p><h3 id="contractor-total-documents">—</h3><span>All uploaded documents</span></article>
-                <article class="contractor-stat-card"><div class="contractor-stat-icon stat-green"><svg viewBox="0 0 24 24"><path d="m9 12 2 2 4-4"/><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/></svg></div><p>Valid Documents</p><h3 id="contractor-valid-documents">—</h3><span>Currently valid</span></article>
-                <article class="contractor-stat-card"><div class="contractor-stat-icon stat-orange"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></div><p>Expiring Soon</p><h3 id="contractor-expiring-documents">—</h3><span>Within next 30 days</span></article>
-                <article class="contractor-stat-card"><div class="contractor-stat-icon stat-red"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6m0-6 6 6"/></svg></div><p>Expired Documents</p><h3 id="contractor-expired-documents">—</h3><span>Need your attention</span></article>
+                <article class="contractor-stat-card stat-order-4"><div class="contractor-stat-icon stat-blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg></div><p>Total Documents</p><h3 id="contractor-total-documents">—</h3><span>All uploaded documents</span></article>
+                <article class="contractor-stat-card stat-order-3"><div class="contractor-stat-icon stat-green"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 12 2 2 4-4"/><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/></svg></div><p>Valid Documents</p><h3 id="contractor-valid-documents">—</h3><span>Currently valid</span></article>
+                <article class="contractor-stat-card stat-order-1"><div class="contractor-stat-icon stat-orange"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></div><p>Expiring Soon</p><h3 id="contractor-expiring-documents">—</h3><span>Within next 30 days</span></article>
+                <article class="contractor-stat-card stat-order-2"><div class="contractor-stat-icon stat-red"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6m0-6 6 6"/></svg></div><p>Expired Documents</p><h3 id="contractor-expired-documents">—</h3><span>Need your attention</span></article>
             </div>
 
             <section class="contractor-panel">

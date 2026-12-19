@@ -21,17 +21,28 @@ if (loginForm) {
         const email = emailInput.value.trim().toLowerCase();
         const password = passwordInput.value;
 
-        message.style.display = "none";
+        message.hidden = true;
+        emailInput.removeAttribute("aria-invalid");
+        passwordInput.removeAttribute("aria-invalid");
 
         // Prevent duplicate submissions
         if (loginButton.disabled) return;
 
         loginButton.disabled = true;
         loginButton.textContent = "Logging in...";
+        // Render free instances sleep when idle; warn instead of
+        // leaving the user staring at a frozen-looking button.
+        const wakeTimer = window.setTimeout(() => {
+            if (loginButton.disabled) {
+                loginButton.textContent =
+                    "Server is waking up, first sign-in may take a few seconds";
+            }
+        }, 3000);
 
         // Clear previous session
         sessionStorage.removeItem("access_token");
         sessionStorage.removeItem("user_role");
+        sessionStorage.removeItem("registration_status_token");
 
         try {
             const response = await fetch(`${API_BASE_URL}/login`, {
@@ -59,8 +70,9 @@ if (loginForm) {
                         ? data.detail
                         : "Login failed.";
 
-                message.style.color = "#dc2626";
-                message.style.display = "block";
+                message.hidden = false;
+                passwordInput.setAttribute("aria-invalid", "true");
+                passwordInput.focus();
                 return;
             }
 
@@ -87,20 +99,21 @@ if (loginForm) {
         } catch (error) {
             sessionStorage.removeItem("access_token");
             sessionStorage.removeItem("user_role");
+            sessionStorage.removeItem("registration_status_token");
 
             message.textContent =
                 error.message === "Failed to fetch"
                     ? "Unable to connect to the server. Please try again."
                     : "Login failed due to an unexpected server response.";
 
-            message.style.color = "#dc2626";
-            message.style.display = "block";
+            message.hidden = false;
 
             console.error("Login error:", error);
 
         } finally {
+            window.clearTimeout(wakeTimer);
             loginButton.disabled = false;
-            loginButton.textContent = "Login";
+            loginButton.textContent = "Sign in";
         }
     });
 }
@@ -109,6 +122,7 @@ if (loginForm) {
 function logout() {
     sessionStorage.removeItem("access_token");
     sessionStorage.removeItem("user_role");
+    sessionStorage.removeItem("registration_status_token");
 
     window.location.replace("login.html");
 }

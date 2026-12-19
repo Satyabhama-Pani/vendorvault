@@ -3,7 +3,7 @@
    VENDORVAULT - DESIGN SYSTEM
 ========================================= */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+/* Inter is loaded with <link> + preconnect in each page head (faster than @import). */
 
 :root {
     --primary: #3563e9;
@@ -361,6 +361,8 @@ a {
 
     font-size: 12px;
     font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
 
     white-space: nowrap;
 
@@ -375,6 +377,8 @@ a {
 .primary-btn svg {
     width: 16px;
     height: 16px;
+    flex: none;
+    display: block;
 
     fill: none;
     stroke: currentColor;
@@ -1815,6 +1819,8 @@ button:focus-visible {
 .sidebar-logout svg {
     width: 19px;
     height: 19px;
+    flex: none;
+    display: block;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.8;
@@ -2368,3 +2374,675 @@ button:focus-visible {
         margin-left: auto;
     }
 }
+
+/* =========================================
+   PASS 2 (2026-12-18) — DESIGN / UX LAYER
+   Problem-first hierarchy, contrast, tap
+   targets, auth value panel, attention banner.
+   Overrides only; no markup contract changes.
+========================================= */
+
+:root {
+    --muted: #57657c;            /* was #748096 — passes AA on white */
+    --border: #dde4ef;
+    --radius: 14px;
+    --danger: #b42318;
+    --danger-bg: #fef3f2;
+    --warning: #b54708;
+    --warning-bg: #fffaeb;
+    --success: #067647;
+    --success-bg: #ecfdf3;
+    --focus-ring: 0 0 0 3px rgba(53, 99, 233, 0.22);
+}
+
+body { font-size: 14.5px; }
+::selection { background: #c7d7fe; }
+
+/* Sticky chrome so navigation/context survive long tables */
+.sidebar { position: sticky; top: 0; height: 100vh; }
+.topbar {
+    position: sticky; top: 0; z-index: 500;
+    min-height: 76px; height: auto; padding-top: 10px; padding-bottom: 10px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(8px);
+}
+.page-heading p, .section-header p, .welcome-section p,
+.card-header p, .contractor-welcome p { font-size: 12.5px; }
+.user-info span, .admin-profile small { font-size: 11px; }
+
+/* Visible focus everywhere, including form controls */
+a:focus-visible, button:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+    outline: 3px solid rgba(53, 99, 233, 0.45);
+    outline-offset: 2px;
+}
+input:focus, select:focus, textarea:focus { box-shadow: var(--focus-ring); }
+
+/* Comfortable tap targets */
+.primary-btn, .secondary-btn { min-height: 44px; }
+.action-btn, .contractor-download-btn { min-height: 36px; padding: 8px 13px; }
+.notification-bell { width: 44px; height: 44px; }
+.modal-close, #expiry-modal .modal-close-btn { width: 40px; height: 40px; }
+.notification-item button { min-height: 34px; padding: 7px 12px; font-size: 11.5px; }
+.card-header a, .contractor-text-link { padding: 6px 2px; }
+button:disabled { cursor: not-allowed; opacity: 0.6; }
+
+/* Stat hierarchy: expiry risk first */
+.stat-order-1 { order: 1; } .stat-order-2 { order: 2; }
+.stat-order-3 { order: 3; } .stat-order-4 { order: 4; }
+.stats-grid { margin: 0 0 22px; }
+.stat-card > span, .contractor-stat-card > span { color: var(--muted); font-size: 12px; }
+.stat-card-risk.has-risk {
+    border-color: #f5c66b;
+    background: linear-gradient(180deg, #fffdf5, #ffffff);
+}
+.stat-card-risk.has-risk h3 { color: var(--warning); }
+
+/* Attention banner (existing stats data) */
+.attention-banner {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 18px; flex-wrap: wrap;
+    margin-bottom: 22px; padding: 17px 20px;
+    border: 1px solid #f5c66b; border-left: 5px solid #e69a36;
+    border-radius: var(--radius); background: var(--warning-bg);
+}
+.attention-banner[hidden] { display: none; }
+.attention-banner.is-clear {
+    border-color: #a6e8c5; border-left-color: var(--green);
+    background: var(--success-bg);
+}
+.attention-banner strong { font-size: 14.5px; }
+.attention-banner p { margin-top: 3px; color: #475467; font-size: 13px; }
+.attention-link {
+    flex-shrink: 0; padding: 10px 16px; border-radius: 9px;
+    background: var(--sidebar); color: #fff; text-decoration: none;
+    font-size: 12.5px; font-weight: 650;
+}
+.attention-link:hover { background: var(--sidebar-hover); }
+
+/* Tables: sticky header, readable cells, no page-level overflow */
+.table-container, .contractor-table-wrap { overscroll-behavior-x: contain; }
+.data-table th, .contractor-documents-table th {
+    position: sticky; top: 0; z-index: 2; font-size: 11.5px;
+}
+.data-table td { font-size: 13px; }
+.contractor-documents-table td { font-size: 12.5px; }
+.table-message, .contractor-table-message { white-space: normal; line-height: 1.6; }
+
+/* Badges/status contrast */
+.contractor-service { color: #1d4ed8; }
+.contractor-status { font-size: 11px; padding: 6px 10px; }
+.contractor-status.valid { color: var(--success); background: var(--success-bg); }
+.contractor-status.expiring-soon { color: var(--warning); background: var(--warning-bg); }
+.contractor-status.expired { color: var(--danger); background: var(--danger-bg); }
+
+/* Empty / loading / error states read as guidance, not dead ends */
+.empty-state h4 { font-size: 13.5px; }
+.empty-state p { color: var(--muted); font-size: 12.5px; max-width: 340px; line-height: 1.6; }
+.contractor-loading, .notification-list p { animation: vvPulse 1.4s ease-in-out infinite; }
+@keyframes vvPulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
+.contractor-inline-error {
+    color: var(--danger); background: var(--danger-bg);
+    border: 1px solid #fecdca; border-radius: 10px;
+}
+
+/* Forms: consistent size, helpers, inline messages */
+.form-group input, .contractor-form-field input,
+.table-toolbar input, .search-wrapper input,
+.contractor-search-wrap input { font-size: 14px; }
+.form-group label, .contractor-form-field label { font-size: 13px; }
+.field-help { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.optional-label { color: var(--muted); font-weight: 400; }
+.form-message {
+    margin-bottom: 16px; padding: 12px 14px; border-radius: 10px;
+    font-size: 13.5px; line-height: 1.55;
+    color: var(--danger); background: var(--danger-bg);
+    border: 1px solid #fecdca;
+}
+.form-message[hidden] { display: none; }
+input[aria-invalid="true"] { border-color: var(--danger) !important; }
+
+/* Toasts fit small screens */
+#toast-container { max-width: calc(100vw - 32px); }
+.toast { min-width: 0; }
+
+/* ---------- Auth pages (login / register / pending) ---------- */
+.auth-page {
+    min-height: 100vh; min-height: 100dvh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 28px 20px;
+    background:
+        radial-gradient(900px 480px at 12% -10%, #dbe7ff 0%, transparent 55%),
+        radial-gradient(800px 460px at 105% 110%, #e6f4ec 0%, transparent 50%),
+        var(--background);
+}
+.auth-shell {
+    width: 100%; max-width: 1060px;
+    display: grid; grid-template-columns: 1.05fr 0.95fr;
+    gap: 22px; align-items: stretch;
+}
+.auth-value {
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 42px 40px; border-radius: 20px;
+    background: linear-gradient(155deg, #16233f 0%, var(--sidebar) 58%, #1c2c52 100%);
+    color: #eef2fb;
+    box-shadow: 0 18px 44px rgba(15, 23, 42, 0.20);
+}
+.auth-brand {
+    display: flex; align-items: center; gap: 11px;
+    margin-bottom: 34px; font-size: 20px; font-weight: 800; letter-spacing: -0.5px;
+}
+.auth-value h1 {
+    font-size: clamp(26px, 3.4vw, 36px); line-height: 1.18;
+    letter-spacing: -0.8px; margin-bottom: 14px;
+}
+.auth-value-lead { color: #b9c6de; font-size: 15px; line-height: 1.65; margin-bottom: 30px; }
+.auth-value-list { list-style: none; display: flex; flex-direction: column; gap: 18px; }
+.auth-value-list li {
+    padding: 15px 17px; border-radius: 13px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.auth-value-list strong { display: block; font-size: 14.5px; margin-bottom: 4px; }
+.auth-value-list span { color: #aebbd4; font-size: 13px; line-height: 1.6; }
+
+.auth-card, .status-card {
+    width: 100%; align-self: center;
+    padding: 38px 36px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 20px;
+    box-shadow: 0 14px 38px rgba(15, 23, 42, 0.08);
+}
+.auth-card h2, .status-card h2 {
+    font-size: 23px; letter-spacing: -0.5px; margin-bottom: 8px;
+}
+.auth-subtitle { color: var(--muted); font-size: 14px; line-height: 1.6; margin-bottom: 26px; }
+.auth-form .form-group { margin-bottom: 17px; }
+.auth-form label { display: block; margin-bottom: 8px; font-size: 13.5px; font-weight: 650; }
+.auth-form input, .auth-form select {
+    width: 100%; min-height: 48px; padding: 12px 14px;
+    border: 1px solid #cbd5e1; border-radius: 10px;
+    background: #fff; color: var(--text); font-size: 15px; outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+.auth-form input:focus, .auth-form select:focus {
+    border-color: var(--primary); box-shadow: var(--focus-ring);
+}
+.auth-button {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; min-height: 50px; padding: 13px 18px; margin-top: 8px;
+    line-height: 1.2; text-align: center;
+    border: none; border-radius: 10px;
+    background: var(--primary); color: #fff;
+    font-size: 15px; font-weight: 700;
+    box-shadow: 0 6px 16px rgba(53, 99, 233, 0.24);
+    transition: background 0.2s, transform 0.2s;
+}
+.auth-button:hover:not(:disabled) { background: var(--primary-hover); transform: translateY(-1px); }
+.auth-footer { margin-top: 24px; text-align: center; color: var(--muted); font-size: 14px; }
+.auth-footer a { color: var(--primary); font-weight: 700; text-decoration: none; padding: 6px 2px; }
+.auth-footer a:hover { text-decoration: underline; }
+
+.status-card { text-align: center; }
+.status-icon {
+    width: 64px; height: 64px; margin: 0 auto 20px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: var(--warning-bg);
+    color: var(--warning); font-size: 29px;
+}
+.status-card p { color: var(--muted); font-size: 14px; line-height: 1.7; margin-bottom: 14px; }
+.status-label {
+    display: inline-block; padding: 8px 16px; margin-bottom: 20px;
+    border-radius: 999px; background: var(--warning-bg);
+    color: var(--warning); font-size: 13px; font-weight: 700;
+}
+/* Approved state: green, so it clearly differs from pending (amber). */
+.status-label.approved { background: var(--success-bg); color: var(--success); }
+.status-icon.approved { background: var(--success-bg); color: var(--success); }
+.status-steps {
+    list-style: none; text-align: left;
+    display: flex; flex-direction: column; gap: 10px;
+    margin: 22px 0 26px;
+}
+.status-steps li {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; border-radius: 11px;
+    border: 1px solid var(--border); color: var(--muted); font-size: 13.5px;
+}
+.status-steps li span {
+    width: 26px; height: 26px; flex-shrink: 0;
+    display: grid; place-items: center; border-radius: 50%;
+    background: #eef2f7; color: var(--muted); font-size: 12px; font-weight: 800;
+}
+.status-steps li.done { color: var(--success); border-color: #a6e8c5; background: var(--success-bg); }
+.status-steps li.done span { background: var(--success); color: #fff; }
+.status-steps li.current { color: var(--text); font-weight: 650; border-color: #f5c66b; background: var(--warning-bg); }
+.status-steps li.current span { background: #e69a36; color: #fff; }
+.login-link {
+    display: inline-flex; align-items: center; min-height: 48px;
+    padding: 12px 26px; border-radius: 10px;
+    background: var(--primary); color: #fff; text-decoration: none;
+    font-size: 14.5px; font-weight: 700;
+}
+.login-link:hover { background: var(--primary-hover); }
+
+@media (max-width: 900px) {
+    .auth-shell { grid-template-columns: 1fr; max-width: 560px; }
+    .auth-value { padding: 30px 26px; }
+    .auth-brand { margin-bottom: 20px; }
+    .auth-value-lead { margin-bottom: 20px; }
+    .auth-value-list { gap: 11px; }
+    .auth-value-list li { padding: 12px 14px; }
+}
+@media (max-width: 600px) {
+    .sidebar { position: static; height: auto; }
+    .nav-link { min-height: 42px; font-size: 12px; }
+    .topbar { min-height: 64px; }
+    .user-info { display: none; }
+    .stats-grid { margin-bottom: 16px; }
+    .attention-banner { padding: 15px 16px; }
+    .attention-link { width: 100%; text-align: center; }
+    .auth-page { padding: 16px 12px; align-items: flex-start; }
+    .auth-card, .status-card { padding: 28px 20px; border-radius: 16px; }
+    .auth-value { border-radius: 16px; }
+    #toast-container { left: 16px; right: 16px; top: 16px; }
+    .toast { max-width: none; }
+}
+
+
+/* =========================================
+   BUTTON ALIGNMENT FIX (2026-12-18)
+   Explicit centering so button labels/icons
+   never sit low or drift, in any renderer.
+   Root cause of the preview issue: buttons
+   inherited body line-height (1.5) and the
+   auth button relied on default button layout
+   instead of explicit flex centering.
+========================================= */
+
+/* Every button: predictable line box */
+button {
+    line-height: 1.2;
+    vertical-align: middle;
+}
+button svg {
+    flex: none;
+    display: block;
+}
+button > span {
+    line-height: 1.2;
+}
+
+/* Full-width auth submit (login / register) */
+.auth-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    line-height: 1.2;
+    text-align: center;
+}
+
+/* Primary / secondary / small action buttons */
+.primary-btn,
+.secondary-btn,
+.action-btn,
+.contractor-download-btn,
+.contractor-link-btn,
+.logout-btn,
+.confirm-actions button,
+#expiry-modal .modal-actions button,
+.contractor-form-actions button,
+.contractor-upload-actions button,
+.notification-item button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    line-height: 1.2;
+    text-align: center;
+    vertical-align: middle;
+}
+
+/* Icon-only close buttons */
+.modal-close,
+#expiry-modal .modal-close-btn,
+.notification-bell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    line-height: 1;
+}
+.notification-bell svg,
+.modal-close svg {
+    flex: none;
+    display: block;
+}
+
+/* Link-buttons that look like buttons */
+.attention-link,
+.login-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    line-height: 1.2;
+    text-align: center;
+}
+
+/* Sidebar logout: icon + label always inside
+   the 260px sidebar (225/205px narrower, and
+   full-width on mobile) — never clipped. */
+.sidebar-bottom {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+.sidebar-logout {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    line-height: 1.2;
+    overflow: hidden;
+}
+.sidebar-logout svg {
+    flex: none;
+    display: block;
+}
+.sidebar-logout > span {
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.nav-link {
+    line-height: 1.2;
+}
+.nav-link > span {
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* =========================================
+   PASS 3 (2026-12-18) — SUBTLE ENTERPRISE
+   De-AI layer: flat surfaces, muted navy/
+   slate, small radii, no gradients, glass,
+   glow or hover-lift. Overrides only.
+========================================= */
+:root{
+  --primary:#2e4a7a; --primary-hover:#243c64; --primary-light:#eef1f6;
+  --sidebar:#1c2534; --sidebar-hover:#273244; --sidebar-text:#a7b0bf;
+  --background:#f4f5f7; --text:#1f2733; --muted:#5b6575; --border:#dde1e8;
+  --blue:#2e4a7a; --purple:#5b6575; --orange:#9a6a1f; --green:#2f7a52;
+  --radius:8px; --shadow:none; --shadow-hover:none;
+  --focus-ring:0 0 0 3px rgba(46,74,122,.18);
+}
+body{font-size:14px}
+::selection{background:#d5dce8}
+.topbar{background:#fff;backdrop-filter:none;min-height:64px}
+.sidebar{padding:22px 14px 16px}
+.logo{font-size:18px;font-weight:700;letter-spacing:-.2px;margin-bottom:34px}
+.logo-mark{width:32px;height:32px;border-radius:6px;font-size:16px;font-weight:700}
+.nav-link{min-height:40px;padding:9px 12px;border-radius:6px;gap:11px}
+.nav-link svg{width:18px;height:18px}
+.nav-link.active{background:#2b3a52;font-weight:600}
+.nav-link.active::before{left:-14px;background:#8fa6c4;height:20px}
+.sidebar-footer-dot{box-shadow:none;background:#4c9a6d}
+.page-heading h1{font-size:17px;font-weight:600;letter-spacing:-.2px}
+.user-profile{background:#fff;border-radius:6px;padding:6px 10px}
+.user-avatar{background:#eef1f6;color:var(--primary);border-radius:6px;width:32px;height:32px}
+.dashboard-content{padding:26px 32px}
+.welcome-section{margin-bottom:22px}
+.welcome-section h2{font-size:20px;font-weight:600;letter-spacing:-.3px;margin-bottom:4px}
+.primary-btn,.secondary-btn{border-radius:6px;box-shadow:none;padding:10px 16px;font-size:13px;min-height:40px;transition:background .15s,border-color .15s}
+.primary-btn:hover{box-shadow:none;transform:none}
+.auth-button{box-shadow:none;border-radius:6px;min-height:44px;font-size:14px;font-weight:600;transition:background .15s}
+.auth-button:hover:not(:disabled){transform:none}
+.login-link,.attention-link{border-radius:6px}
+.stat-card,.content-card{border-radius:8px;box-shadow:none;padding:18px 20px}
+.stat-card:hover{transform:none;box-shadow:none;border-color:var(--border)}
+.stat-top{margin-bottom:14px}
+.stat-icon,.contractor-stat-icon{width:36px;height:36px;border-radius:6px;background:#eef1f6!important;color:#44546c!important}
+.stat-icon svg,.contractor-stat-icon svg{width:19px;height:19px}
+.stat-card h3,.contractor-stat-card h3{font-size:25px;font-weight:650;letter-spacing:-.4px}
+.stat-card-risk.has-risk{background:#fff;border-color:#e3cf9f}
+.attention-banner{border-radius:8px;border-left-width:3px;padding:14px 18px;background:#fdfaf2}
+.attention-banner.is-clear{background:#f4faf6;border-color:#c4ddcd}
+.empty-icon{width:44px;height:44px;border-radius:8px;background:#f4f5f7}
+.data-table th,.contractor-documents-table th{background:#f7f8fa;color:#5b6575;text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.contractor-status,[class*="status-badge"],.badge{border-radius:4px!important}
+.modal-content,.modal-card,.confirm-dialog{border-radius:8px!important;box-shadow:0 10px 32px rgba(15,23,42,.16)!important}
+.modal-overlay,.modal-backdrop{backdrop-filter:none!important}
+.toast{border-radius:6px!important;box-shadow:0 6px 20px rgba(15,23,42,.14)!important}
+.notification-panel{border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.12)}
+.notification-item{border-radius:0}
+.notification-item.unread{background:#f2f5f9}
+.notification-bell{border-radius:6px;width:40px;height:40px}
+.notification-count{background:#b42318}
+input,select,textarea{border-radius:6px!important}
+.auth-page{background:var(--background);padding:32px 20px}
+.auth-shell{max-width:980px;gap:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff}
+.auth-value{background:var(--sidebar);border-radius:0;box-shadow:none;padding:38px 36px;justify-content:flex-start}
+.auth-brand{font-size:17px;font-weight:700;margin-bottom:28px}
+.auth-value h1{font-size:24px;font-weight:600;line-height:1.3;letter-spacing:-.3px;margin-bottom:10px}
+.auth-value-lead{color:#a7b0bf;font-size:14px;line-height:1.6;margin-bottom:26px}
+.auth-value-list{gap:0}
+.auth-value-list li{padding:14px 0;border-radius:0;background:none;border:none;border-top:1px solid rgba(255,255,255,.12)}
+.auth-value-list strong{font-size:13.5px;font-weight:600}
+.auth-value-list span{color:#98a3b5;font-size:13px}
+.auth-card,.status-card{border:none;border-radius:0;box-shadow:none;padding:38px 36px;align-self:center}
+.auth-card h2,.status-card h2{font-size:20px;font-weight:600;letter-spacing:-.2px}
+.status-icon{width:52px;height:52px;font-size:24px}
+.status-steps li{border-radius:6px}
+@media(max-width:900px){.auth-shell{max-width:560px}.auth-value{padding:26px 24px}}
+@media(max-width:600px){.auth-card,.status-card{padding:26px 20px;border-radius:0}.auth-value{border-radius:0}.dashboard-content{padding:20px 16px}}
+.contractor-welcome{background:#fff;border-radius:8px;padding:20px 22px;margin-bottom:22px}
+.contractor-stat-card,.contractor-panel{border-radius:8px!important;box-shadow:none!important}
+.contractor-stat-card:hover{transform:none!important;box-shadow:none!important}
+
+/* PASS 4 — change password in profile (subtle, matches Pass 3) */
+.password-section-heading{margin-top:26px}
+.field-hint{color:var(--muted);font-size:12px;line-height:1.45}
+.auth-note{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+.auth-note + .auth-footer{margin-top:10px}
+
+/* =========================================
+   PASS 5 (2026-12-18) — ICON + LAYOUT FIX
+   User screenshot: black-patch icons, clipped
+   Logout, flat/wide Add Contractor, centered
+   recent lists, cramped bell/avatar.
+   Icons are Lucide-style outline SVGs with
+   inline fill/stroke attributes; this global
+   rule is a second safeguard in any renderer.
+========================================= */
+svg{
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  flex:none;
+}
+.sidebar{box-sizing:border-box}
+.sidebar .nav-link{color:#a7b0bf}
+.sidebar .nav-link svg{width:18px;height:18px;color:#a7b0bf}
+.sidebar .nav-link:hover svg,.sidebar .nav-link.active svg{color:#fff}
+.sidebar-bottom{width:100%;box-sizing:border-box}
+.sidebar-logout{
+  width:100%;max-width:100%;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:flex-start;
+  gap:11px;padding:10px 12px;min-height:42px;
+  color:#c3ccd9;text-align:left;overflow:visible;
+}
+.sidebar-logout svg{width:18px;height:18px;color:#c3ccd9}
+.sidebar-logout>span{white-space:nowrap;overflow:visible;text-overflow:clip}
+.stat-icon,.contractor-stat-icon{color:#44546c}
+.stat-icon svg,.contractor-stat-icon svg{width:19px;height:19px;color:#44546c}
+.notification-bell{flex:none;overflow:visible;color:#475569}
+.notification-bell svg{width:20px;height:20px;color:#475569}
+.notification-count{top:-6px;right:-6px;z-index:2}
+.topbar{gap:16px}
+.topbar-actions{flex:none;gap:12px;margin-left:auto}
+.user-profile{flex:none;white-space:nowrap}
+.user-info strong,.user-info span{white-space:nowrap}
+.user-avatar{flex:none}
+.welcome-section .primary-btn{
+  flex:none;width:auto;height:40px;min-height:40px;
+  padding:0 16px;align-self:center;
+}
+.welcome-section .primary-btn svg{width:16px;height:16px;color:#fff}
+#recent-contractors:not(.empty-state),
+#recent-documents:not(.empty-state){
+  display:block;text-align:left;padding:4px 0 0;
+}
+.contractor-item,.document-item{
+  display:flex;align-items:center;gap:12px;
+  text-align:left;padding:13px 2px;
+}
+.contractor-details,.document-details{flex:1;min-width:0;text-align:left}
+.contractor-details h4,.document-details h4{
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.contractor-service{margin-left:auto;flex:none;border-radius:4px;background:#eef1f6;color:#44546c}
+.contractor-avatar,.document-avatar{
+  width:38px;height:38px;flex:none;border-radius:6px;
+  background:#eef1f6;color:#44546c;
+}
+.empty-icon svg{width:22px;height:22px;color:#7c8aa0}
+.search-icon,.contractor-search-wrap svg{color:#8a95a8}
+.modal-close svg,.close-btn svg{width:18px;height:18px;color:#64748b}
+@media(max-width:600px){
+  .sidebar{width:100%;min-width:0}
+  .sidebar-logout{width:100%}
+  .user-info{display:none}
+  .welcome-section .primary-btn{align-self:flex-start}
+}
+
+/* =========================================
+   PASS 6 (2026-12-18) — SLIDEABLE SIDEBAR
+   Hamburger in topbar. Desktop: collapse to
+   icon rail. Mobile/tablet (<=900px):
+   off-canvas drawer with overlay.
+========================================= */
+.sidebar-toggle{
+  flex:none;width:40px;height:40px;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:#fff;color:#475569;border:1px solid var(--border);
+  border-radius:6px;cursor:pointer;line-height:1;
+}
+.sidebar-toggle:hover{background:#f4f5f7;color:#1f2733}
+.sidebar-toggle svg{width:20px;height:20px;color:#475569}
+.topbar{justify-content:flex-start}
+.page-heading{min-width:0}
+.sidebar{transition:width .22s ease,min-width .22s ease,transform .22s ease}
+.sidebar-overlay{
+  position:fixed;inset:0;z-index:590;
+  background:rgba(15,23,42,.45);
+}
+.sidebar-overlay[hidden]{display:none}
+body.sidebar-no-scroll{overflow:hidden}
+
+@media(min-width:901px){
+  html[data-sidebar="collapsed"] .sidebar{
+    width:72px;min-width:72px;padding-left:12px;padding-right:12px;
+  }
+  html[data-sidebar="collapsed"] .logo{justify-content:center;padding:0}
+  html[data-sidebar="collapsed"] .logo>span:not(.logo-mark),
+  html[data-sidebar="collapsed"] .nav-link>span,
+  html[data-sidebar="collapsed"] .sidebar-logout>span,
+  html[data-sidebar="collapsed"] .sidebar-footer{display:none}
+  html[data-sidebar="collapsed"] .nav-link,
+  html[data-sidebar="collapsed"] .sidebar-logout{
+    justify-content:center;padding-left:0;padding-right:0;gap:0;
+  }
+  html[data-sidebar="collapsed"] .nav-link.active::before{left:-12px}
+}
+
+@media(max-width:900px){
+  .app-container{flex-direction:row}
+  .sidebar{
+    position:fixed;top:0;left:0;z-index:600;
+    width:260px;min-width:260px;max-width:85vw;
+    height:100dvh;min-height:0;overflow-y:auto;
+    transform:translateX(-100%);
+    box-shadow:0 10px 32px rgba(15,23,42,.25);
+  }
+  body.sidebar-open .sidebar{transform:translateX(0)}
+  .sidebar-nav{flex-direction:column;flex-wrap:nowrap;gap:7px}
+  .nav-link{min-height:42px;padding:10px 12px;gap:11px;font-size:13px}
+  .nav-link svg{width:18px;height:18px}
+  .logo{margin-bottom:34px;font-size:18px}
+  .main-content{width:100%}
+  .topbar{padding-left:16px;padding-right:16px}
+}
+@media(max-width:600px){
+  .user-info{display:none}
+  .page-heading p{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .sidebar{transition:none}
+}
+@media(max-width:900px){
+  .sidebar{display:flex;flex-direction:column}
+  .sidebar-bottom{margin-top:auto}
+}
+
+/* =========================================
+   PASS 8 (2026-12-18) — ADMIN-SIDE FIXES
+   Consistent topbar badge, styled Generate
+   Reminders, smooth subtle card lift,
+   notification skeleton.
+========================================= */
+/* Badge always right-aligned, same place on every page,
+   whether or not the page has a notification bell. */
+.topbar>.user-profile{margin-left:auto}
+.topbar-actions{margin-left:auto}
+a.user-profile{
+  text-decoration:none;color:inherit;cursor:pointer;
+  transition:background .15s ease,border-color .15s ease;
+}
+a.user-profile:hover{background:#f4f5f7;border-color:#c9d1de}
+a.user-profile:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+.page-heading{flex:1 1 auto;min-width:0}
+/* Generate Reminders: same primary button language */
+.generate-reminders-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:40px;padding:10px 16px;line-height:1.2;white-space:nowrap;
+}
+.generate-reminders-btn svg{width:17px;height:17px;color:#fff;flex:none}
+.generate-reminders-btn:disabled{opacity:.65;cursor:wait}
+/* Smooth, subtle card lift (no glow) */
+.stat-card,.content-card,.contractor-stat-card,.contractor-panel{
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+  will-change:transform;
+}
+.stat-card:hover,.content-card:hover,
+.contractor-stat-card:hover,.contractor-panel:hover{
+  transform:translateY(-2px)!important;
+  box-shadow:0 6px 16px rgba(31,39,51,.08)!important;
+  border-color:#c9d1de;
+}
+/* Notification loading skeleton */
+.notification-skeleton{padding:6px 2px}
+.notification-skeleton-line{
+  height:12px;border-radius:4px;background:#e8ecf2;margin:10px 0;
+  animation:notification-pulse 1.1s ease-in-out infinite;
+}
+.notification-skeleton-line.short{width:55%}
+.notification-skeleton-line.mid{width:78%}
+@keyframes notification-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  .stat-card,.content-card,.contractor-stat-card,.contractor-panel,
+  a.user-profile{transition:none}
+  .stat-card:hover,.content-card:hover,
+  .contractor-stat-card:hover,.contractor-panel:hover{transform:none!important}
+  .notification-skeleton-line{animation:none}
+}
+/* Expiry page stat row aligns with content padding */
+.main-content>.stats-grid{margin:26px 32px 0}
+@media(max-width:900px){.main-content>.stats-grid{margin:18px 16px 0}}

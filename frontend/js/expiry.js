@@ -51,6 +51,7 @@
         if (!token || role !== "admin") {
             sessionStorage.removeItem("access_token");
             sessionStorage.removeItem("user_role");
+            sessionStorage.removeItem("registration_status_token");
             window.location.replace("login.html");
             return null;
         }
@@ -61,9 +62,10 @@
     }
 
     async function handleUnauthorized(response) {
-        if (response.status === 401) {
+        if (response.status === 401 || response.status === 403) {
             sessionStorage.removeItem("access_token");
             sessionStorage.removeItem("user_role");
+            sessionStorage.removeItem("registration_status_token");
             window.location.replace("login.html");
             return true;
         }
@@ -160,7 +162,7 @@
 
             if (!response.ok) {
                 throw new Error(
-                    data.detail || "Could not load expiry records."
+                    window.detailText(data.detail, "Could not load expiry records.")
                 );
             }
 
@@ -261,10 +263,19 @@
     // OPEN MODAL
     // =========================================
 
-    function openExpiryModal(documentId, expiryDate) {
+    function openExpiryModal(documentId, expiryDate, documentName) {
         selectedDocumentId = documentId;
 
         newExpiryInput.value = expiryDate || "";
+
+        const description = document.getElementById(
+            "expiry-modal-description"
+        );
+        if (description) {
+            description.textContent = documentName
+                ? `Change the expiry date for "${documentName}".`
+                : "Change the expiry date for this document.";
+        }
 
         expiryModal.classList.add("active");
         expiryModal.setAttribute("aria-hidden", "false");
@@ -312,7 +323,9 @@
 
         openExpiryModal(
             documentId,
-            updateButton.dataset.expiry
+            updateButton.dataset.expiry,
+            updateButton.closest("tr")
+                ?.querySelector("strong")?.textContent?.trim()
         );
     });
 
@@ -350,7 +363,8 @@
         if (generateRemindersBtn.disabled) return;
 
         generateRemindersBtn.disabled = true;
-        generateRemindersBtn.textContent = "Generating...";
+        const generateLabel = generateRemindersBtn.querySelector("span");
+        if (generateLabel) generateLabel.textContent = "Generating...";
 
         try {
             const response = await fetch(
@@ -367,7 +381,7 @@
 
             if (!response.ok) {
                 throw new Error(
-                    result.detail || "Could not generate reminders."
+                    window.detailText(result.detail, "Could not generate reminders.")
                 );
             }
 
@@ -375,11 +389,11 @@
 
             if (count > 0) {
                 notify(
-                    `${count} expiry reminder(s) generated successfully!`
+                    `${count} expiry reminder${count === 1 ? "" : "s"} created. They are in the notification bell on the dashboard.`
                 );
             } else {
                 notify(
-                    "No new reminders generated. Eligible reminders may already exist.",
+                    "No new reminders. Reminders for documents expiring within 30 days may already exist.",
                     "info"
                 );
             }
@@ -390,7 +404,8 @@
 
         } finally {
             generateRemindersBtn.disabled = false;
-            generateRemindersBtn.textContent = "Generate Reminders";
+            const generateLabel = generateRemindersBtn.querySelector("span");
+            if (generateLabel) generateLabel.textContent = "Generate Reminders";
         }
     }
 
@@ -421,7 +436,7 @@
 
         if (!response.ok) {
             throw new Error(
-                result.detail || "Could not update expiry date."
+                window.detailText(result.detail, "Could not update expiry date.")
             );
         }
 

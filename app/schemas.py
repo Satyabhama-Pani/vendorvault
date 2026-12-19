@@ -1,6 +1,8 @@
 
 from datetime import date
 
+from typing import Annotated
+
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -12,9 +14,11 @@ from pydantic import (
 
 class ContractorCreate(BaseModel):
 
+    model_config = ConfigDict(extra="forbid")
+
     name: str = Field(min_length=2, max_length=100)
     company_name: str | None = Field(default=None, max_length=150)
-    email: EmailStr | None = None
+    email: Annotated[EmailStr, Field(max_length=150)] | None = None
     phone: str | None = Field(default=None, pattern=r"^[0-9]{10,15}$")
     service_type: str = Field(min_length=2, max_length=100)
 
@@ -35,6 +39,8 @@ class ContractorCreate(BaseModel):
     @classmethod
     def validate_company_name(cls, value):
         if value is not None:
+            if not isinstance(value, str):
+                raise ValueError("Company name must be text.")
             value = value.strip()
             return value or None
         return value
@@ -51,9 +57,11 @@ class ContractorCreate(BaseModel):
 
 class ContractorUpdate(BaseModel):
 
+    model_config = ConfigDict(extra="forbid")
+
     name: str | None = Field(default=None, min_length=2, max_length=100)
     company_name: str | None = Field(default=None, max_length=150)
-    email: EmailStr | None = None
+    email: Annotated[EmailStr, Field(max_length=150)] | None = None
     phone: str | None = Field(default=None, pattern=r"^[0-9]{10,15}$")
     service_type: str | None = Field(default=None, min_length=2, max_length=100)
 
@@ -77,6 +85,8 @@ class ContractorUpdate(BaseModel):
     @classmethod
     def validate_company_name(cls, value):
         if value is not None:
+            if not isinstance(value, str):
+                raise ValueError("Company name must be text.")
             value = value.strip()
             return value or None
         return value
@@ -93,6 +103,8 @@ class ContractorUpdate(BaseModel):
 
 class ContractorSelfUpdate(BaseModel):
 
+    model_config = ConfigDict(extra="forbid")
+
     name: str | None = Field(default=None, min_length=2, max_length=100)
     company_name: str | None = Field(default=None, max_length=150)
     phone: str | None = Field(default=None, pattern=r"^[0-9]{10,15}$")
@@ -118,6 +130,8 @@ class ContractorSelfUpdate(BaseModel):
     @classmethod
     def validate_company_name(cls, value):
         if value is not None:
+            if not isinstance(value, str):
+                raise ValueError("Company name must be text.")
             value = value.strip()
             return value or None
         return value
@@ -132,9 +146,15 @@ class ContractorSelfUpdate(BaseModel):
         return value
 
 
-class ContractorResponse(ContractorCreate):
-
+class ContractorResponse(BaseModel):
+    # Plain types on purpose: legacy rows must never fail response
+    # validation and take down a whole list endpoint.
     id: int
+    name: str
+    company_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    service_type: str
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -153,9 +173,11 @@ class DocumentResponse(BaseModel):
 
 class UserRegister(BaseModel):
 
+    model_config = ConfigDict(extra="forbid")
+
     name: str = Field(min_length=2, max_length=100)
     company_name: str | None = Field(default=None, max_length=150)
-    email: EmailStr
+    email: Annotated[EmailStr, Field(max_length=150)]
     phone: str = Field(pattern=r"^[0-9]{10,15}$")
     service_type: str = Field(min_length=2, max_length=100)
     password: str = Field(min_length=8, max_length=128)
@@ -177,6 +199,8 @@ class UserRegister(BaseModel):
     @classmethod
     def validate_company_name(cls, value):
         if value is not None:
+            if not isinstance(value, str):
+                raise ValueError("Company name must be text.")
             value = value.strip()
             return value or None
         return value
@@ -191,5 +215,21 @@ class UserRegister(BaseModel):
 
 class UserLogin(BaseModel):
 
-    email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    model_config = ConfigDict(extra="forbid")
+
+    email: Annotated[EmailStr, Field(max_length=150)]
+    password: str = Field(min_length=1, max_length=128)
+
+
+class ChangePassword(BaseModel):
+    """Change own password while signed in (no reset flow).
+
+    Length rules match registration: new password 8-128 characters.
+    Values are never echoed back: the app's validation handler strips
+    submitted input from 422 responses.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)

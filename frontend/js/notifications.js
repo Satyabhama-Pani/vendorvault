@@ -15,6 +15,17 @@
     }
 
     let notifications = [];
+    let loading = false;
+    let hasLoaded = false;
+
+    // Instant shell: show the last list from this tab session
+    // immediately, then refresh in the background.
+    try {
+        const cached = JSON.parse(
+            sessionStorage.getItem("vendorvault_notifications") || "[]"
+        );
+        if (Array.isArray(cached)) notifications = cached;
+    } catch { notifications = []; }
 
     function escapeHTML(value) {
         return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -93,7 +104,7 @@
 
             if (!response.ok) {
                 throw new Error(
-                    data?.detail || "Notification request failed."
+                    window.detailText(data?.detail, "Notification request failed.")
                 );
             }
 
@@ -110,6 +121,10 @@
 
         elements.count.textContent = unread > 99 ? "99+" : unread;
         elements.count.hidden = unread === 0;
+        elements.bell.setAttribute(
+            "aria-label",
+            unread > 0 ? `Notifications, ${unread} unread` : "Notifications"
+        );
     }
 
     function renderNotifications() {
@@ -117,7 +132,7 @@
 
         if (notifications.length === 0) {
             elements.list.innerHTML = `
-                <p>No notifications available.</p>
+                <p>No notifications yet. Expiry reminders will appear here.</p>
             `;
             return;
         }
@@ -163,7 +178,17 @@
     }
 
     async function loadNotifications() {
-        elements.list.innerHTML = "<p>Loading notifications...</p>";
+        if (loading) return;
+        loading = true;
+        // Keep the current/cached list visible while refreshing;
+        // skeleton only on the very first load with nothing to show.
+        if (!hasLoaded && notifications.length === 0) {
+            elements.list.innerHTML =
+                '<div class="notification-skeleton" aria-label="Loading notifications">' +
+                '<div class="notification-skeleton-line mid"></div>' +
+                '<div class="notification-skeleton-line"></div>' +
+                '<div class="notification-skeleton-line short"></div></div>';
+        }
 
         try {
             const result = await apiRequest("/notifications");
@@ -173,14 +198,24 @@
             }
 
             notifications = result.data;
+            hasLoaded = true;
+            try {
+                sessionStorage.setItem(
+                    "vendorvault_notifications",
+                    JSON.stringify(notifications.slice(0, 50))
+                );
+            } catch { /* cache is best-effort */ }
             renderNotifications();
 
         } catch (error) {
             console.error("Notification loading error:", error);
 
             elements.list.innerHTML = `
-                <p>${escapeHTML(error.message)}</p>
+                <p>Could not load notifications. ${escapeHTML(error.message)}</p>
+                <p><button type="button" class="retry-notifications">Try again</button></p>
             `;
+        } finally {
+            loading = false;
         }
     }
 
@@ -198,6 +233,12 @@
             );
 
             notification.is_read = true;
+            try {
+                sessionStorage.setItem(
+                    "vendorvault_notifications",
+                    JSON.stringify(notifications.slice(0, 50))
+                );
+            } catch { /* best-effort */ }
             renderNotifications();
 
         } catch (error) {
@@ -206,8 +247,12 @@
             if (typeof window.showToast === "function") {
                 window.showToast(error.message, "error");
             }
+            renderNotifications();
         }
     }
+
+    if (notifications.length > 0) renderNotifications();
+    else updateUnreadCount();
 
     elements.bell.addEventListener("click", () => {
         const isOpen = !elements.panel.hidden;
@@ -217,9 +262,16 @@
             "aria-expanded",
             String(!isOpen)
         );
+        // Refresh on open so reminders generated elsewhere
+        // (e.g. Generate Reminders) show without a page reload.
+        if (!isOpen) loadNotifications();
     });
 
     elements.list.addEventListener("click", event => {
+        if (event.target.closest(".retry-notifications")) {
+            loadNotifications();
+            return;
+        }
         const button = event.target.closest(
             ".mark-notification-read"
         );
@@ -231,7 +283,16 @@
         );
 
         if (Number.isSafeInteger(notificationId)) {
+            button.disabled = true;
             markAsRead(notificationId);
+        }
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !elements.panel.hidden) {
+            elements.panel.hidden = true;
+            elements.bell.setAttribute("aria-expanded", "false");
+            elements.bell.focus();
         }
     });
 

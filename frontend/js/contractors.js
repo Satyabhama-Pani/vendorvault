@@ -68,6 +68,7 @@ async function confirmAction(message, options = {}) {
         if (!token || role !== "admin") {
             sessionStorage.removeItem("access_token");
             sessionStorage.removeItem("user_role");
+            sessionStorage.removeItem("registration_status_token");
             window.location.replace("login.html");
             return null;
         }
@@ -96,9 +97,10 @@ async function confirmAction(message, options = {}) {
     }
 
     async function handleUnauthorized(response) {
-        if (response.status === 401) {
+        if (response.status === 401 || response.status === 403) {
             sessionStorage.removeItem("access_token");
             sessionStorage.removeItem("user_role");
+            sessionStorage.removeItem("registration_status_token");
             window.location.replace("login.html");
             return true;
         }
@@ -210,7 +212,7 @@ async function confirmAction(message, options = {}) {
 
             if (!response.ok) {
                 throw new Error(
-                    result.detail || "Failed to load contractors."
+                    window.detailText(result.detail, "Failed to load contractors.")
                 );
             }
 
@@ -269,7 +271,7 @@ async function confirmAction(message, options = {}) {
 
             if (!response.ok) {
                 throw new Error(
-                    result.detail || "Failed to load pending requests."
+                    window.detailText(result.detail, "Failed to load pending requests.")
                 );
             }
 
@@ -392,8 +394,12 @@ async function confirmAction(message, options = {}) {
     // =========================================
 
     async function deleteContractor(contractorId, button) {
+        const name = button.closest("tr")
+            ?.querySelector("strong")?.textContent?.trim();
         const confirmed = await confirmAction(
-            "Delete this contractor, their linked login account, and all associated documents? This action cannot be undone."
+            `Delete ${name || "this contractor"}, their linked login ` +
+            "account, and all associated documents? " +
+            "This action cannot be undone."
         );
 
         if (!confirmed) return;
@@ -418,7 +424,7 @@ async function confirmAction(message, options = {}) {
 
             if (!response.ok) {
                 notify(
-                    result.detail || "Unable to delete contractor.",
+                    window.detailText(result.detail, "Unable to delete contractor."),
                     "error"
                 );
                 return;
@@ -477,8 +483,15 @@ async function confirmAction(message, options = {}) {
     // SEARCH CONTRACTORS
     // =========================================
 
+    let searchDebounce;
     searchInput.addEventListener("input", function () {
-        const searchTerm = this.value.trim().toLowerCase();
+        window.clearTimeout(searchDebounce);
+        const input = this;
+        searchDebounce = window.setTimeout(() => runSearch(input), 120);
+    });
+
+    function runSearch(input) {
+        const searchTerm = input.value.trim().toLowerCase();
 
         const filteredContractors = contractors.filter(contractor => {
             return (
@@ -491,7 +504,7 @@ async function confirmAction(message, options = {}) {
         });
 
         displayContractors(filteredContractors);
-    });
+    }
 
     // =========================================
     // ADD / UPDATE CONTRACTOR
@@ -542,7 +555,7 @@ async function confirmAction(message, options = {}) {
             if (!response.ok) {
                 const errorMessage = Array.isArray(result.detail)
                     ? result.detail.map(error => error.msg).join("\n")
-                    : result.detail || "Something went wrong.";
+                    : window.detailText(result.detail, "Something went wrong.");
 
                 notify(errorMessage, "error");
                 return;
@@ -587,8 +600,10 @@ async function confirmAction(message, options = {}) {
 
         if (!userId) return;
 
+const approveName = button.closest("tr")
+    ?.querySelector("strong")?.textContent?.trim();
 const confirmed = await confirmAction(
-    "This contractor will be allowed to access their VendorVault account.",
+    `${approveName || "This contractor"} will be allowed to access their VendorVault account.`,
     {
         title: "Approve Contractor",
         confirmText: "Approve",
@@ -619,7 +634,7 @@ if (!confirmed) return;
 
             if (!response.ok) {
                 throw new Error(
-                    result.detail || "Failed to approve contractor."
+                    window.detailText(result.detail, "Failed to approve contractor.")
                 );
             }
 
@@ -628,8 +643,10 @@ if (!confirmed) return;
                 "success"
             );
 
-            await loadPendingContractors();
-            await loadContractors();
+            await Promise.all([
+                loadPendingContractors(),
+                loadContractors()
+            ]);
 
         } catch (error) {
             console.error("Contractor approval error:", error);
@@ -671,8 +688,10 @@ if (!confirmed) return;
         const headers = getAuthHeaders();
         if (!headers) return;
 
-        await loadContractors();
-        await loadPendingContractors();
+        await Promise.all([
+            loadContractors(),
+            loadPendingContractors()
+        ]);
 
         const urlParams = new URLSearchParams(window.location.search);
 

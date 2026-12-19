@@ -63,6 +63,7 @@
         if (!token || role !== "admin") {
             sessionStorage.removeItem("access_token");
             sessionStorage.removeItem("user_role");
+            sessionStorage.removeItem("registration_status_token");
             window.location.replace("login.html");
             return null;
         }
@@ -73,9 +74,10 @@
     }
 
     async function handleUnauthorized(response) {
-        if (response.status === 401) {
+        if (response.status === 401 || response.status === 403) {
             sessionStorage.removeItem("access_token");
             sessionStorage.removeItem("user_role");
+            sessionStorage.removeItem("registration_status_token");
             window.location.replace("login.html");
             return true;
         }
@@ -276,7 +278,7 @@
 
             if (!response.ok) {
                 throw new Error(
-                    result.detail || "Failed to load documents."
+                    window.detailText(result.detail, "Failed to load documents.")
                 );
             }
 
@@ -327,7 +329,7 @@
                 const result = await readResponse(response);
 
                 throw new Error(
-                    result.detail || "Could not download document."
+                    window.detailText(result.detail, "Could not download document.")
                 );
             }
 
@@ -366,8 +368,11 @@
     // =========================================
 
     async function deleteDocument(documentId, button) {
+        const name = button.closest("tr")
+            ?.querySelector("strong")?.textContent?.trim();
         const confirmed = await confirmAction(
-            "Are you sure you want to delete this document?"
+            `Delete ${name ? `"${name}"` : "this document"}? ` +
+            "This action cannot be undone."
         );
 
         if (!confirmed) return;
@@ -392,7 +397,7 @@
 
             if (!response.ok) {
                 throw new Error(
-                    result.detail || "Could not delete document."
+                    window.detailText(result.detail, "Could not delete document.")
                 );
             }
 
@@ -443,7 +448,14 @@
     // LOAD CONTRACTORS DROPDOWN
     // =========================================
 
+    let contractorsDropdownCache = null;
+
     async function loadContractorsDropdown() {
+        if (contractorsDropdownCache) {
+            contractorSelect.innerHTML = contractorsDropdownCache;
+            return;
+        }
+
         contractorSelect.innerHTML = `
             <option value="">Loading contractors...</option>
         `;
@@ -463,7 +475,7 @@
 
             if (!response.ok) {
                 throw new Error(
-                    contractors.detail || "Failed to load contractors."
+                    window.detailText(contractors.detail, "Failed to load contractors.")
                 );
             }
 
@@ -478,7 +490,7 @@
                 return;
             }
 
-            contractorSelect.innerHTML = `
+            contractorsDropdownCache = `
                 <option value="">Select a contractor</option>
 
                 ${contractors.map(contractor => `
@@ -490,6 +502,7 @@
                     </option>
                 `).join("")}
             `;
+            contractorSelect.innerHTML = contractorsDropdownCache;
 
         } catch (error) {
             console.error("Contractor dropdown error:", error);
@@ -506,8 +519,15 @@
     // SEARCH DOCUMENTS
     // =========================================
 
+    let searchDebounce;
     searchInput.addEventListener("input", function () {
-        const query = this.value.trim().toLowerCase();
+        window.clearTimeout(searchDebounce);
+        const input = this;
+        searchDebounce = window.setTimeout(() => runSearch(input), 120);
+    });
+
+    function runSearch(input) {
+        const query = input.value.trim().toLowerCase();
 
         const filteredDocuments = documents.filter(doc => (
             String(doc.document_name || "").toLowerCase().includes(query) ||
@@ -517,7 +537,7 @@
         ));
 
         displayDocuments(filteredDocuments);
-    });
+    }
 
     // =========================================
     // MODAL CONTROLS
@@ -532,6 +552,7 @@
         document.body.style.overflow = "hidden";
 
         loadContractorsDropdown();
+        documentModal.querySelector("input, select")?.focus();
     }
 
     function closeDocumentModal() {
@@ -604,7 +625,7 @@
         }
 
         if (
-            file.type !== "application/pdf" ||
+            (file.type && file.type !== "application/pdf") ||
             !file.name.toLowerCase().endsWith(".pdf")
         ) {
             notify("Only PDF files are allowed.", "error");
@@ -644,7 +665,7 @@
             if (!response.ok) {
                 const errorMessage = Array.isArray(result.detail)
                     ? result.detail.map(error => error.msg).join("\n")
-                    : result.detail || "Document upload failed.";
+                    : window.detailText(result.detail, "Document upload failed.");
 
                 throw new Error(errorMessage);
             }

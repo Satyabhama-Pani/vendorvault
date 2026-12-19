@@ -9,6 +9,7 @@ function getAuthHeaders() {
     if (!token || role !== "admin") {
         sessionStorage.removeItem("access_token");
         sessionStorage.removeItem("user_role");
+        sessionStorage.removeItem("registration_status_token");
         window.location.replace("login.html");
         return null;
     }
@@ -24,6 +25,7 @@ function handleAdminSessionError(status) {
     if (status === 401 || status === 403) {
         sessionStorage.removeItem("access_token");
         sessionStorage.removeItem("user_role");
+        sessionStorage.removeItem("registration_status_token");
         window.location.replace("login.html");
         return true;
     }
@@ -80,8 +82,41 @@ async function loadDashboardStats() {
             }
         });
 
+        // Surface expiry risk first, using the same stats response
+        // (expired_documents was already returned but never shown).
+        const expired = Number(data.expired_documents) || 0;
+        const expiring = Number(data.expiring_soon) || 0;
+        const banner = document.getElementById("attention-banner");
+        const bannerTitle = document.getElementById("attention-title");
+        const bannerText = document.getElementById("attention-text");
+        document.getElementById("expiring-card")
+            ?.classList.toggle("has-risk", expiring > 0 || expired > 0);
+
+        if (banner && bannerTitle && bannerText) {
+            banner.hidden = false;
+            if (expired > 0 || expiring > 0) {
+                banner.classList.remove("is-clear");
+                bannerTitle.textContent = "Documents need attention";
+                bannerText.textContent =
+                    `${expired} expired and ${expiring} expiring ` +
+                    "within 30 days. Review them before they lapse.";
+            } else {
+                banner.classList.add("is-clear");
+                bannerTitle.textContent = "All documents are in date";
+                bannerText.textContent =
+                    "Nothing is expired or expiring in the next 30 days.";
+            }
+        }
+
     } catch (error) {
         console.error("Dashboard statistics error:", error);
+        const banner = document.getElementById("attention-banner");
+        const bannerText = document.getElementById("attention-text");
+        if (banner && bannerText) {
+            banner.hidden = false;
+            bannerText.textContent =
+                "Could not load document status. Refresh to try again.";
+        }
     }
 }
 
@@ -131,7 +166,7 @@ async function loadRecentContractors() {
             <div class="contractor-item">
                 <div class="contractor-avatar">
                     ${escapeHTML(
-                        contractor.name?.charAt(0)?.toUpperCase() || "?"
+                        String(contractor.name ?? "").charAt(0).toUpperCase() || "?"
                     )}
                 </div>
 
@@ -214,6 +249,12 @@ async function loadRecentDocuments() {
     }
 }
 
+
+// Add-contractor shortcut (was an inline script in index.html)
+document.getElementById("add-contractor-btn")
+    ?.addEventListener("click", () => {
+        window.location.href = "contractors.html?add=1";
+    });
 
 // Initialize dashboard
 document.addEventListener("DOMContentLoaded", () => {

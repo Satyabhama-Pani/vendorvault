@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import (
     Column,
     Integer,
@@ -65,6 +65,16 @@ Index(
 class Document(Base):
 
     __tablename__ = "documents"
+
+    __table_args__ = (
+        Index(
+            "ix_documents_contractor_expiry",
+            "contractor_id",
+            "expiry_date",
+        ),
+        Index("ix_documents_expiry_date", "expiry_date"),
+        Index("ix_documents_upload_id", "upload_date", "id"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
 
@@ -152,6 +162,12 @@ class Notification(Base):
             "reminder_days",
             name="uq_notification_user_document_stage",
         ),
+        Index(
+            "ix_notifications_user_created",
+            "user_id",
+            "created_at",
+        ),
+        Index("ix_notifications_document", "document_id"),
     )
 
     id = Column(Integer, primary_key=True, index=True)
@@ -181,5 +197,6 @@ class Notification(Base):
     created_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
+        # Stored as naive UTC to match the existing column type.
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
     )
