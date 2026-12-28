@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description"
+        content="VendorVault read-only demo — sample contractors, documents and expiry tracking. No sign-up needed.">
+
+    <meta name="theme-color" content="#111827">
+
+    <title>Demo | VendorVault</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/sidebar.js"></script>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+</head>
+
+<body>
+    <!--
+        Read-only demo page. It deliberately does NOT load
+        config.js, admin-session.js or any API script: all data
+        comes from js/demo.js sample data, so nothing here can
+        read or change real VendorVault records.
+    -->
+    <div class="app-container">
+
+        <!-- Sidebar -->
+        <aside class="sidebar" id="app-sidebar">
+
+            <div class="logo">
+                <span class="logo-mark">V</span>
+                <span>VendorVault</span>
+            </div>
+
+            <nav class="sidebar-nav" aria-label="Demo navigation">
+
+                <button type="button" class="nav-link demo-nav-link active" data-demo-view="dashboard" aria-current="page">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="9" rx="1"/>
+                        <rect x="14" y="3" width="7" height="5" rx="1"/>
+                        <rect x="14" y="12" width="7" height="9" rx="1"/>
+                        <rect x="3" y="16" width="7" height="5" rx="1"/>
+                    </svg>
+                    <span>Dashboard</span>
+                </button>
+
+                <button type="button" class="nav-link demo-nav-link" data-demo-view="contractors">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                        <circle cx="9" cy="7" r="4"/>
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    </svg>
+                    <span>Contractors</span>
+                </button>
+
+                <button type="button" class="nav-link demo-nav-link" data-demo-view="documents">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <path d="M14 2v6h6"/>
+                        <path d="M8 13h8M8 17h8"/>
+                    </svg>
+                    <span>Documents</span>
+                </button>
+
+                <button type="button" class="nav-link demo-nav-link" data-demo-view="expiry">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M12 6v6l4 2"/>
+                    </svg>
+                    <span>Expiry Management</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <a class="sidebar-logout demo-exit-link" href="login.html" aria-label="Exit demo and go to sign in" title="Exit demo">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <path d="M16 17l5-5-5-5"/>
+                        <path d="M21 12H9"/>
+                    </svg>
+                    <span>Exit Demo</span>
+                </a>
+            </div>
+
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+
+            <!-- Topbar -->
+            <header class="topbar">
+                <button type="button" class="sidebar-toggle" aria-label="Open navigation menu" aria-expanded="true" aria-controls="app-sidebar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+
+                <div class="page-heading">
+                    <h1 id="demo-page-title">Dashboard</h1>
+                    <p id="demo-page-subtitle">Sample overview</p>
+                </div>
+
+                <div class="topbar-actions">
+                    <span class="demo-badge">Read-only demo</span>
+
+                    <div class="notification-wrapper">
+                        <button
+                            type="button"
+                            class="notification-bell"
+                            id="demo-notification-bell"
+                            aria-label="Sample notifications"
+                            aria-expanded="false"
+                            aria-haspopup="true"
+                            aria-controls="demo-notification-panel"
+                        >
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
+                                <path d="M10 21h4"/>
+                            </svg>
+                            <span id="demo-notification-count" class="notification-count" hidden>0</span>
+                        </button>
+
+                        <div
+                            class="notification-panel"
+                            id="demo-notification-panel"
+                            role="region"
+                            aria-label="Sample notifications"
+                            hidden
+                        >
+                            <div class="notification-panel-heading">
+                                <strong>Notifications</strong>
+                            </div>
+                            <div id="demo-notification-list" class="notification-list"></div>
+                        </div>
+                    </div>
+
+                    <div class="user-profile" aria-label="Demo visitor">
+                        <div class="user-avatar">D</div>
+                        <div class="user-info">
+                            <strong>Demo Visitor</strong>
+                            <span>Sample data only</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <div class="demo-banner" role="note">
+                <strong>You are viewing a read-only demo.</strong>
+                <span>All contractors and documents below are sample data. Nothing can be added, edited or deleted here, and no real records are shown.</span>
+            </div>
+
+            <!-- Dashboard view -->
+            <section class="dashboard-content" id="demo-view-dashboard">
+
+                <div class="welcome-section">
+                    <div>
+                        <h2>Dashboard</h2>
+                        <p>
+                            Contractor documents, approvals and expiry
+                            dates — in one place, so nothing slips through.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="attention-banner">
+                    <div>
+                        <strong>Documents need attention</strong>
+                        <p id="demo-attention-text"></p>
+                    </div>
+                    <button type="button" class="attention-link demo-attention-button" data-demo-view="expiry">Review expiry dates</button>
+                </div>
+
+                <div class="stats-grid">
+
+                    <article class="stat-card stat-order-3">
+                        <div class="stat-top">
+                            <div class="stat-icon blue">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                                    <circle cx="9" cy="7" r="4"/>
+                                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <p>Total Contractors</p>
+                        <h3 id="demo-total-contractors">—</h3>
+                        <span>Sample contractors</span>
+                    </article>
+
+                    <article class="stat-card stat-order-4">
+                        <div class="stat-top">
+                            <div class="stat-icon purple">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                    <path d="M14 2v6h6"/>
+                                    <path d="M8 13h8M8 17h8"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <p>Total Documents</p>
+                        <h3 id="demo-total-documents">—</h3>
+                        <span>Sample documents</span>
+                    </article>
+
+                    <article class="stat-card stat-card-risk stat-order-1">
+                        <div class="stat-top">
+                            <div class="stat-icon orange">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <path d="M12 8v4M12 16h.01"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <p>Expiring Soon</p>
+                        <h3 id="demo-expiring-documents">—</h3>
+                        <span>Renew these within 30 days</span>
+                    </article>
+
+                    <article class="stat-card stat-order-2">
+                        <div class="stat-top">
+                            <div class="stat-icon green">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m9 12 2 2 4-4"/>
+                                    <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <p>Valid Documents</p>
+                        <h3 id="demo-valid-documents">—</h3>
+                        <span>Currently valid</span>
+                    </article>
+
+                </div>
+
+                <div class="dashboard-grid">
+
+                    <section class="content-card">
+                        <div class="card-header">
+                            <div>
+                                <h3>Recent Contractors</h3>
+                                <p>Sample contractor records</p>
+                            </div>
+                            <button type="button" class="demo-text-button" data-demo-view="contractors">View all</button>
+                        </div>
+                        <div class="empty-state" id="demo-recent-contractors"></div>
+                    </section>
+
+                    <section class="content-card">
+                        <div class="card-header">
+                            <div>
+                                <h3>Recent Documents</h3>
+                                <p>Sample uploaded documents</p>
+                            </div>
+                            <button type="button" class="demo-text-button" data-demo-view="documents">View all</button>
+                        </div>
+                        <div class="empty-state" id="demo-recent-documents"></div>
+                    </section>
+
+                </div>
+
+            </section>
+
+            <!-- Contractors view -->
+            <section class="dashboard-content" id="demo-view-contractors" hidden>
+                <div class="content-card">
+                    <div class="card-header">
+                        <div>
+                            <h3>Contractors</h3>
+                            <p>One sample record is still pending approval, like a new registration in the real app.</p>
+                        </div>
+                    </div>
+                    <div class="table-toolbar">
+                        <input type="search" id="demo-contractor-search" placeholder="Search sample contractors..." aria-label="Search sample contractors">
+                        <span id="demo-contractor-count"></span>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Contractor</th>
+                                    <th>Company</th>
+                                    <th>Service</th>
+                                    <th>Documents</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="demo-contractors-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Documents view -->
+            <section class="dashboard-content" id="demo-view-documents" hidden>
+                <div class="content-card">
+                    <div class="card-header">
+                        <div>
+                            <h3>Documents</h3>
+                            <p>Sample PDFs linked to their contractor, with expiry status.</p>
+                        </div>
+                    </div>
+                    <div class="table-toolbar">
+                        <input type="search" id="demo-document-search" placeholder="Search sample documents..." aria-label="Search sample documents">
+                        <span id="demo-document-count"></span>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Document</th>
+                                    <th>Contractor</th>
+                                    <th>Expiry Date</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="demo-documents-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Expiry view -->
+            <section class="dashboard-content" id="demo-view-expiry" hidden>
+                <div class="content-card">
+                    <div class="card-header">
+                        <div>
+                            <h3>Expiry Management</h3>
+                            <p>Soonest expiry first. In the real app, these also create in-app notifications.</p>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Document</th>
+                                    <th>Contractor</th>
+                                    <th>Expiry Date</th>
+                                    <th>Time Left</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="demo-expiry-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+    </div>
+
+    <script src="js/demo.js"></script>
+
+</body>
+</html>
