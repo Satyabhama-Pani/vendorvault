@@ -3051,3 +3051,32 @@ a.user-profile:focus-visible{outline:none;box-shadow:var(--focus-ring)}
 .recent-link{text-decoration:none;color:inherit;cursor:pointer;border-radius:6px}
 .recent-link:hover{background:#f4f5f7}
 .recent-link:focus-visible{outline:2px solid #2e4a7a;outline-offset:2px}
+
+/* =========================================
+   READ-ONLY DEMO (demo.html + login entry)
+   Sample data only; reuses the classes above.
+========================================= */
+
+/* "View Demo" entry under the login form */
+.demo-entry{margin-top:18px;text-align:center}
+.demo-button{display:flex;align-items:center;justify-content:center;min-height:44px;padding:11px 18px;background:#fff;color:var(--primary);border:1px solid var(--primary);border-radius:6px;font-size:14px;font-weight:600;text-decoration:none;transition:background .15s}
+.demo-button:hover{background:var(--primary-light)}
+.demo-button:focus-visible{outline:2px solid #2e4a7a;outline-offset:2px}
+.demo-entry p{margin-top:8px;color:var(--muted);font-size:12.5px}
+
+/* Sidebar items are buttons in the demo (view switch, not links) */
+button.nav-link.demo-nav-link{width:100%;background:none;border:none;font:inherit;text-align:left;cursor:pointer}
+a.sidebar-logout.demo-exit-link{text-decoration:none}
+
+/* Topbar badge + read-only banner */
+.demo-badge{padding:5px 10px;color:#a6630c;background:#fff4df;border:1px solid #f0dcb4;border-radius:4px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.demo-banner{display:flex;flex-wrap:wrap;gap:4px 8px;margin:20px 36px 0;padding:13px 18px;background:#fdfaf2;border:1px solid #eadfc2;border-left:3px solid #e69a36;border-radius:8px;font-size:13px;color:#475467}
+.demo-banner strong{color:var(--text)}
+.demo-banner + .dashboard-content{padding-top:22px}
+@media(max-width:900px){.demo-banner{margin:16px 16px 0}}
+
+/* Buttons that look like the existing text links */
+.demo-text-button{background:none;border:none;padding:0;color:var(--primary);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.demo-text-button:hover{text-decoration:underline}
+button.attention-link.demo-attention-button{font:inherit;cursor:pointer}
+@media(max-width:640px){.demo-badge{display:none}}
